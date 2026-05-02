@@ -3,9 +3,10 @@ import { PR, Supplier } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Info } from "lucide-react";
 
 interface EditPRModalProps {
   pr: PR;
@@ -22,176 +23,221 @@ const PROC_STATUSES = [
   "Pending for Payment",
   "Received",
   "COMPLETED",
-  "CANCELLED"
+  "CANCELLED",
 ];
 
 const FIN_STATUSES = [
   "تم تسليم الملف بانتظار دفع PTT",
   "تم التنفيذ وبحاجة لدفع كاش",
-  "لم يتم التنفيذ بسبب عدم وجود كاش"
+  "لم يتم التنفيذ بسبب عدم وجود كاش",
 ];
+
+const ROLE_SECTION_COLORS: Record<string, { header: string; border: string; dot: string }> = {
+  Programs:    { header: "text-blue-800",   border: "border-blue-100",   dot: "bg-blue-500" },
+  Procurement: { header: "text-orange-800", border: "border-orange-100", dot: "bg-orange-500" },
+  Logistics:   { header: "text-emerald-800",border: "border-emerald-100",dot: "bg-emerald-500" },
+  Finance:     { header: "text-purple-800", border: "border-purple-100", dot: "bg-purple-500" },
+  Admin:       { header: "text-slate-800",  border: "border-slate-200",  dot: "bg-slate-500" },
+};
+
+function toDateInputValue(val: string | undefined): string {
+  if (!val) return "";
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return "";
+  return d.toISOString().split("T")[0];
+}
+
+function SectionHeader({ title, role }: { title: string; role: string }) {
+  const c = ROLE_SECTION_COLORS[role] || ROLE_SECTION_COLORS.Admin;
+  return (
+    <div className={`flex items-center gap-2 mb-3 font-bold text-sm ${c.header}`}>
+      <span className={`w-2.5 h-2.5 rounded-full ${c.dot}`} />
+      {title}
+    </div>
+  );
+}
 
 export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: EditPRModalProps) {
   const [formData, setFormData] = useState<Partial<PR>>({ ...pr });
 
-  const handleChange = (field: keyof PR, value: any) => {
+  const handle = (field: keyof PR, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Auto-advance stage based on updates
-    let newStage = formData.stage || pr.stage;
-    
-    if (userRole === "Procurement") {
-      if (formData.procSt === "Collecting Quotations") newStage = Math.max(newStage, 2);
-      if (formData.cbaPO) newStage = Math.max(newStage, 3);
+    let stage = formData.stage ?? pr.stage;
+
+    if (userRole === "Procurement" || userRole === "Admin") {
+      if (formData.prReceived) stage = Math.max(stage, 2);
+      if (formData.cbaPO)      stage = Math.max(stage, 3);
+      if (formData.procSt === "Pending for Delivery") stage = Math.max(stage, 3);
     }
-    
-    if (userRole === "Logistics") {
-      if (formData.actualDel) newStage = Math.max(newStage, 4);
+    if (userRole === "Logistics" || userRole === "Admin") {
+      if (formData.agreedDel) stage = Math.max(stage, 4);
+      if (formData.actualDel) stage = Math.max(stage, 5);
     }
-    
-    if (userRole === "Finance") {
-      if (formData.finFileDate) newStage = Math.max(newStage, 5);
-      if (formData.payDate) newStage = 6;
+    if (userRole === "Finance" || userRole === "Admin") {
+      if (formData.finFileDate) stage = Math.max(stage, 5);
+      if (formData.payDate)     stage = 6;
     }
 
-    onSubmit({ ...formData, stage: newStage });
+    onSubmit({ ...formData, stage });
   };
 
-  // Determine what fields to show based on role
-  const isPrograms = userRole === "Programs" || userRole === "Admin";
-  const isProcurement = userRole === "Procurement" || userRole === "Admin";
-  const isLogistics = userRole === "Logistics" || userRole === "Admin";
-  const isFinance = userRole === "Finance" || userRole === "Admin";
+  const showPrograms    = userRole === "Programs"    || userRole === "Admin";
+  const showProcurement = userRole === "Procurement" || userRole === "Admin";
+  const showLogistics   = userRole === "Logistics"   || userRole === "Admin";
+  const showFinance     = userRole === "Finance"      || userRole === "Admin";
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" dir="rtl">
+      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold flex items-center justify-between">
-            <span>تحديث الطلب <span className="font-mono text-blue-600">{pr.id}</span></span>
+          <DialogTitle className="text-lg font-bold">
+            تحديث الطلب{" "}
+            <span className="font-mono text-blue-600 text-base">{pr.id}</span>
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6 pt-4">
-          
-          {/* Read-only summary for context */}
-          <div className="bg-slate-50 p-4 rounded-md text-sm grid grid-cols-2 gap-2 mb-6">
-            <div><span className="text-slate-500">المانح:</span> {pr.donor}</div>
-            <div><span className="text-slate-500">البند:</span> {pr.code}</div>
-            <div><span className="text-slate-500">الموقع:</span> {pr.center}</div>
-            <div><span className="text-slate-500">مقدم الطلب:</span> {pr.requestor}</div>
-            <div className="col-span-2"><span className="text-slate-500">الوصف:</span> {pr.desc}</div>
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm grid grid-cols-2 gap-x-6 gap-y-1.5 mb-2">
+          <div className="text-slate-500">المانح: <span className="text-slate-800 font-semibold">{pr.donor}</span></div>
+          <div className="text-slate-500">البند: <span className="text-slate-800 font-mono font-semibold">{pr.code}</span></div>
+          <div className="text-slate-500">الموقع: <span className="text-slate-800">{pr.center}</span></div>
+          <div className="text-slate-500">مقدم الطلب: <span className="text-slate-800">{pr.requestor}</span></div>
+          <div className="col-span-2 text-slate-500">
+            الوصف: <span className="text-slate-800">{pr.desc}</span>
           </div>
-
-          <div className="space-y-6">
-            {isPrograms && pr.stage === 1 && (
-              <div className="space-y-4 border border-blue-100 p-4 rounded-lg">
-                <h3 className="font-bold text-blue-800">بيانات البرامج</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>تاريخ التسليم المطلوب</Label>
-                    <Input type="date" value={formData.reqDelivery || ''} onChange={e => handleChange('reqDelivery', e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>التكلفة التقديرية</Label>
-                    <Input type="number" value={formData.estCost || ''} onChange={e => handleChange('estCost', Number(e.target.value))} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {isProcurement && (
-              <div className="space-y-4 border border-orange-100 p-4 rounded-lg">
-                <h3 className="font-bold text-orange-800">بيانات المشتريات</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>حالة المشتريات</Label>
-                    <Select value={formData.procSt || ''} onValueChange={v => handleChange('procSt', v)}>
-                      <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
-                      <SelectContent dir="rtl">
-                        {PROC_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>المورد</Label>
-                    <Select value={formData.supplier || ''} onValueChange={v => handleChange('supplier', v)}>
-                      <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المورد" /></SelectTrigger>
-                      <SelectContent dir="rtl">
-                        {suppliers.map(s => <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>التكلفة الفعلية (USD)</Label>
-                    <Input type="number" value={formData.costUSD || ''} onChange={e => handleChange('costUSD', Number(e.target.value))} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>المسؤول (Person)</Label>
-                    <Input value={formData.person || ''} onChange={e => handleChange('person', e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>تاريخ إنشاء CBA/PO</Label>
-                    <Input type="date" value={formData.cbaPO ? new Date(formData.cbaPO).toISOString().split('T')[0] : ''} onChange={e => handleChange('cbaPO', e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>تاريخ اعتماد CBA</Label>
-                    <Input type="date" value={formData.cbaOK ? new Date(formData.cbaOK).toISOString().split('T')[0] : ''} onChange={e => handleChange('cbaOK', e.target.value)} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {isLogistics && (
-              <div className="space-y-4 border border-emerald-100 p-4 rounded-lg">
-                <h3 className="font-bold text-emerald-800">بيانات اللوجستيك</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>تاريخ التسليم المتفق عليه</Label>
-                    <Input type="date" value={formData.agreedDel ? new Date(formData.agreedDel).toISOString().split('T')[0] : ''} onChange={e => handleChange('agreedDel', e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>تاريخ الاستلام الفعلي</Label>
-                    <Input type="date" value={formData.actualDel ? new Date(formData.actualDel).toISOString().split('T')[0] : ''} onChange={e => handleChange('actualDel', e.target.value)} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {isFinance && (
-              <div className="space-y-4 border border-purple-100 p-4 rounded-lg">
-                <h3 className="font-bold text-purple-800">بيانات المالية</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2 col-span-2">
-                    <Label>الحالة المالية</Label>
-                    <Select value={formData.finSt || ''} onValueChange={v => handleChange('finSt', v)}>
-                      <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
-                      <SelectContent dir="rtl">
-                        {FIN_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>تاريخ تسليم الملف للمالية</Label>
-                    <Input type="date" value={formData.finFileDate ? new Date(formData.finFileDate).toISOString().split('T')[0] : ''} onChange={e => handleChange('finFileDate', e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>تاريخ الدفع (Pay Date)</Label>
-                    <Input type="date" value={formData.payDate ? new Date(formData.payDate).toISOString().split('T')[0] : ''} onChange={e => handleChange('payDate', e.target.value)} />
-                    <p className="text-xs text-slate-500 mt-1">تحديد هذا التاريخ يغلق الطلب (مرحلة 6) ويخصم من الميزانية</p>
-                  </div>
-                </div>
-              </div>
-            )}
+          <div className="col-span-2 flex items-center gap-1.5 text-xs text-blue-700 bg-blue-50 rounded px-2 py-1.5 border border-blue-100 mt-1">
+            <Info className="h-3.5 w-3.5 shrink-0" />
+            تحديد تاريخ الدفع يُنهي الطلب (مرحلة 6) ويُحدّث الميزانية تلقائياً
           </div>
+        </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">حفظ التغييرات</Button>
-            <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
+        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+
+          {showPrograms && pr.stage === 1 && (
+            <div className={`border ${ROLE_SECTION_COLORS.Programs.border} rounded-lg p-4`}>
+              <SectionHeader title="بيانات البرامج" role="Programs" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">مقدم الطلب</Label>
+                  <Input value={formData.requestor || ""} onChange={e => handle("requestor", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">التكلفة التقديرية ($)</Label>
+                  <Input type="number" value={formData.estCost || ""} onChange={e => handle("estCost", Number(e.target.value))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ التسليم المطلوب</Label>
+                  <Input type="date" value={toDateInputValue(formData.reqDelivery)} onChange={e => handle("reqDelivery", e.target.value)} />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs">الوصف</Label>
+                  <Textarea rows={2} value={formData.desc || ""} onChange={e => handle("desc", e.target.value)} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showProcurement && (
+            <div className={`border ${ROLE_SECTION_COLORS.Procurement.border} rounded-lg p-4`}>
+              <SectionHeader title="بيانات المشتريات" role="Procurement" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ استلام الطلب</Label>
+                  <Input type="date" value={toDateInputValue(formData.prReceived)} onChange={e => handle("prReceived", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ إعداد CBA / PO</Label>
+                  <Input type="date" value={toDateInputValue(formData.cbaPO)} onChange={e => handle("cbaPO", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ اعتماد CBA</Label>
+                  <Input type="date" value={toDateInputValue(formData.cbaOK)} onChange={e => handle("cbaOK", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">المسؤول</Label>
+                  <Input value={formData.person || ""} onChange={e => handle("person", e.target.value)} placeholder="اسم المسؤول" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">المورد</Label>
+                  <Select value={formData.supplier || ""} onValueChange={v => handle("supplier", v)}>
+                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المورد" /></SelectTrigger>
+                    <SelectContent dir="rtl">
+                      <SelectItem value="_none">— بدون —</SelectItem>
+                      {suppliers.filter(s => s.active).map(s => (
+                        <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">التكلفة الفعلية ($)</Label>
+                  <Input type="number" value={formData.costUSD || ""} onChange={e => handle("costUSD", Number(e.target.value))} className="font-mono" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">حالة المشتريات</Label>
+                  <Select value={formData.procSt || ""} onValueChange={v => handle("procSt", v)}>
+                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
+                    <SelectContent dir="rtl">
+                      {PROC_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">حالة الملف المالي</Label>
+                  <Select value={formData.finSt || ""} onValueChange={v => handle("finSt", v)}>
+                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
+                    <SelectContent dir="rtl">
+                      <SelectItem value="_none">— بدون —</SelectItem>
+                      {FIN_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showLogistics && (
+            <div className={`border ${ROLE_SECTION_COLORS.Logistics.border} rounded-lg p-4`}>
+              <SectionHeader title="بيانات اللوجستيك" role="Logistics" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ التسليم المتفق عليه</Label>
+                  <Input type="date" value={toDateInputValue(formData.agreedDel)} onChange={e => handle("agreedDel", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ الاستلام الفعلي</Label>
+                  <Input type="date" value={toDateInputValue(formData.actualDel)} onChange={e => handle("actualDel", e.target.value)} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showFinance && (
+            <div className={`border ${ROLE_SECTION_COLORS.Finance.border} rounded-lg p-4`}>
+              <SectionHeader title="بيانات المالية" role="Finance" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ تسليم الملف للمالية</Label>
+                  <Input type="date" value={toDateInputValue(formData.finFileDate)} onChange={e => handle("finFileDate", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">تاريخ استلام المالية للملف</Label>
+                  <Input type="date" value={toDateInputValue(formData.finRec)} onChange={e => handle("finRec", e.target.value)} />
+                </div>
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs font-semibold text-purple-700">تاريخ الدفع — يُغلق الطلب ويُحدّث الميزانية</Label>
+                  <Input type="date" value={toDateInputValue(formData.payDate)} onChange={e => handle("payDate", e.target.value)} className="border-purple-200 focus:border-purple-400 font-mono" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:justify-start pt-2">
+            <Button type="submit" data-testid="btn-save-edit-pr">حفظ التغييرات</Button>
+            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-edit-pr">إلغاء</Button>
           </DialogFooter>
         </form>
       </DialogContent>

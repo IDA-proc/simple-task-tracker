@@ -1,12 +1,12 @@
 import { useState, useMemo } from "react";
-import { PR, BudgetLine, Location } from "@/data/initialData";
+import { PR, BudgetLine, Location, DONORS } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, AlertTriangle, CalendarDays, DollarSign } from "lucide-react";
 import { useStore } from "@/data/store";
 
 interface PRFormProps {
@@ -30,126 +30,201 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
   const filteredCodes = budgetLines.filter(b => b.donor === donor);
   const selectedLine = filteredCodes.find(b => b.code === code);
-  
-  const areas = Array.from(new Set(locations.map(l => l.area)));
-  const filteredCenters = locations.filter(l => l.area === area);
+  const donorInfo = DONORS.find(d => d.name === donor);
 
-  // Compute exact available budget
-  const availableBudget = useMemo(() => {
-    if (!selectedLine) return 0;
-    const dynamicSpent = state.prs.filter(pr => pr.donor === selectedLine.donor && pr.code === selectedLine.code && pr.stage === 6).reduce((sum, pr) => sum + (pr.costUSD || 0), 0);
-    const committed = state.prs.filter(pr => pr.donor === selectedLine.donor && pr.code === selectedLine.code && pr.stage < 6).reduce((sum, pr) => sum + (pr.costUSD || pr.estCost), 0);
-    return selectedLine.total - selectedLine.spent - dynamicSpent - committed;
+  const areas = Array.from(new Set(locations.filter(l => l.active).map(l => l.area)));
+  const filteredCenters = locations.filter(l => l.active && l.area === area);
+
+  const { dynamicSpent, committed, available } = useMemo(() => {
+    if (!selectedLine) return { dynamicSpent: 0, committed: 0, available: 0 };
+    const dSpent = state.prs
+      .filter(pr => pr.donor === selectedLine.donor && pr.code === selectedLine.code && pr.stage === 6)
+      .reduce((s, pr) => s + (pr.costUSD || 0), 0);
+    const comm = state.prs
+      .filter(pr => pr.donor === selectedLine.donor && pr.code === selectedLine.code && pr.stage < 6)
+      .reduce((s, pr) => s + (pr.costUSD || pr.estCost), 0);
+    return {
+      dynamicSpent: dSpent,
+      committed: comm,
+      available: selectedLine.total - selectedLine.spent - dSpent - comm,
+    };
   }, [selectedLine, state.prs]);
 
   const costNum = Number(estCost) || 0;
-  const isOverBudget = costNum > availableBudget;
-  const isNearBudget = costNum > availableBudget * 0.8 && !isOverBudget;
+  const isOverBudget = costNum > 0 && costNum > available;
+  const isNearBudget = costNum > 0 && costNum > available * 0.8 && !isOverBudget;
+  const isOkBudget   = costNum > 0 && !isOverBudget && !isNearBudget;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!donor || !code || !area || !center) return;
+    if (isOverBudget && !confirm("⚠️ التكلفة تتجاوز الميزانية المتاحة. هل تريد المتابعة؟")) return;
     onSubmit({
-      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      donor,
-      code,
-      area,
-      center,
-      requestor,
+      date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      donor, code, area, center, requestor,
       estCost: costNum,
       reqDelivery,
-      desc
+      desc,
     });
   };
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" dir="rtl">
+      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold">إنشاء طلب شراء جديد (PR)</DialogTitle>
+          <DialogTitle className="text-lg font-bold text-blue-800">إنشاء طلب شراء جديد</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-6 pt-4">
+        <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>المانح</Label>
-              <Select value={donor} onValueChange={(val) => { setDonor(val); setCode(""); }}>
-                <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المانح" /></SelectTrigger>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">المانح</Label>
+              <Select value={donor} onValueChange={v => { setDonor(v); setCode(""); }}>
+                <SelectTrigger dir="rtl" data-testid="select-donor"><SelectValue placeholder="اختر المانح" /></SelectTrigger>
                 <SelectContent dir="rtl">
                   {donors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>بند الميزانية (Code)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">بند الميزانية</Label>
               <Select value={code} onValueChange={setCode} disabled={!donor}>
-                <SelectTrigger dir="rtl"><SelectValue placeholder="اختر البند" /></SelectTrigger>
+                <SelectTrigger dir="rtl" data-testid="select-budget-code"><SelectValue placeholder={donor ? "اختر البند" : "— اختر المانح أولاً —"} /></SelectTrigger>
                 <SelectContent dir="rtl">
-                  {filteredCodes.map(c => <SelectItem key={c.code} value={c.code} className="font-mono">{c.code}</SelectItem>)}
+                  {filteredCodes.map(c => (
+                    <SelectItem key={c.code} value={c.code}>
+                      <span className="font-mono font-bold">{c.code}</span>
+                      <span className="text-slate-500 text-xs mr-2">— {c.desc.substring(0, 40)}</span>
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           {selectedLine && (
-            <div className="bg-slate-50 p-4 rounded-md border border-slate-200 text-sm">
-              <p className="font-medium text-slate-800 mb-2">{selectedLine.desc}</p>
-              <div className="flex justify-between text-slate-600 font-mono">
-                <span>الإجمالي: ${selectedLine.total}</span>
-                <span>المتاح: ${availableBudget}</span>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-4 pt-3 pb-2 border-b border-slate-100">
+                <p className="text-sm font-medium text-slate-800 leading-relaxed">{selectedLine.desc}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-0 divide-x divide-x-reverse divide-slate-100">
+                {donorInfo && (
+                  <div className="px-4 py-3 flex items-start gap-2">
+                    <CalendarDays className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">مدة المشروع</p>
+                      <p className="text-xs font-mono text-slate-700">
+                        {donorInfo.start || "—"} → {donorInfo.end || "—"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <div className="px-4 py-3 flex items-start gap-2">
+                  <DollarSign className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">الميزانية</p>
+                    <div className="text-xs font-mono space-y-0.5">
+                      <div className="text-slate-600">إجمالي: <strong>${selectedLine.total.toLocaleString()}</strong></div>
+                      <div className="text-red-600">مصروف: ${(selectedLine.spent + dynamicSpent).toLocaleString()}</div>
+                      <div className="text-amber-600">التزامات: ${committed.toLocaleString()}</div>
+                      <div className="text-emerald-700 font-bold">متاح: ${available.toLocaleString()}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="h-2 bg-slate-100 flex overflow-hidden">
+                <div className="bg-red-400" style={{ width: `${Math.min(100, ((selectedLine.spent + dynamicSpent) / selectedLine.total) * 100)}%` }} />
+                <div className="bg-amber-400" style={{ width: `${Math.min(100, (committed / selectedLine.total) * 100)}%` }} />
+                <div className="bg-emerald-400 flex-1" />
               </div>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>المنطقة</Label>
-              <Select value={area} onValueChange={(val) => { setArea(val); setCenter(""); }}>
-                <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المنطقة" /></SelectTrigger>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">المنطقة</Label>
+              <Select value={area} onValueChange={v => { setArea(v); setCenter(""); }}>
+                <SelectTrigger dir="rtl" data-testid="select-area"><SelectValue placeholder="اختر المنطقة" /></SelectTrigger>
                 <SelectContent dir="rtl">
                   {areas.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>المركز / الموقع</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">موقع التسليم</Label>
               <Select value={center} onValueChange={setCenter} disabled={!area}>
-                <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المركز" /></SelectTrigger>
+                <SelectTrigger dir="rtl" data-testid="select-center"><SelectValue placeholder={area ? "اختر الموقع" : "— اختر المنطقة أولاً —"} /></SelectTrigger>
                 <SelectContent dir="rtl">
-                  {filteredCenters.map(c => <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>)}
+                  {filteredCenters.map(c => (
+                    <SelectItem key={c.name} value={c.name}>
+                      {c.name}
+                      <span className="text-xs text-slate-400 mr-1">({c.type})</span>
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>مقدم الطلب (Requestor)</Label>
-              <Input required value={requestor} onChange={e => setRequestor(e.target.value)} />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">مقدم الطلب</Label>
+              <Input required value={requestor} onChange={e => setRequestor(e.target.value)} placeholder="الاسم الكامل" data-testid="input-requestor" />
             </div>
-            <div className="space-y-2">
-              <Label>تاريخ التسليم المطلوب</Label>
-              <Input type="date" required value={reqDelivery} onChange={e => setReqDelivery(e.target.value)} className="font-mono text-right" />
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">تاريخ التسليم المطلوب</Label>
+              <Input type="date" required value={reqDelivery} onChange={e => setReqDelivery(e.target.value)} className="font-mono" data-testid="input-req-delivery" />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>التكلفة التقديرية (USD)</Label>
-            <Input type="number" required min="1" value={estCost} onChange={e => setEstCost(e.target.value)} className="font-mono" />
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">التكلفة التقديرية (USD)</Label>
+            <Input
+              type="number" required min="1"
+              value={estCost} onChange={e => setEstCost(e.target.value)}
+              className="font-mono text-lg"
+              placeholder="0"
+              data-testid="input-est-cost"
+            />
             {code && costNum > 0 && (
-              <div className={`flex items-center gap-2 text-sm mt-1 p-2 rounded ${isOverBudget ? 'bg-red-50 text-red-700' : isNearBudget ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                {isOverBudget ? <AlertCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                {isOverBudget ? 'تجاوز الميزانية المتاحة!' : isNearBudget ? 'تنبيه: اقتراب من استنفاد الميزانية' : 'الميزانية تغطي التكلفة'}
+              <div className={`flex items-center gap-2 text-sm p-3 rounded-lg border ${
+                isOverBudget  ? "bg-red-50 border-red-200 text-red-700"
+                : isNearBudget ? "bg-amber-50 border-amber-200 text-amber-700"
+                : "bg-emerald-50 border-emerald-200 text-emerald-700"
+              }`}>
+                {isOverBudget
+                  ? <AlertCircle className="h-4 w-4 shrink-0" />
+                  : isNearBudget
+                  ? <AlertTriangle className="h-4 w-4 shrink-0" />
+                  : <CheckCircle2 className="h-4 w-4 shrink-0" />
+                }
+                <span className="font-medium">
+                  {isOverBudget
+                    ? `تجاوز الميزانية! المتاح: $${available.toLocaleString()}`
+                    : isNearBudget
+                    ? `تنبيه: يستهلك ${Math.round((costNum / available) * 100)}% من الرصيد — سيتبقى $${(available - costNum).toLocaleString()}`
+                    : `ميزانية كافية — سيتبقى $${(available - costNum).toLocaleString()}`
+                  }
+                </span>
               </div>
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label>الوصف</Label>
-            <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} />
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">الوصف التفصيلي</Label>
+            <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder="وصف تفصيلي للطلب…" data-testid="textarea-desc" />
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit" disabled={!donor || !code || !area || !center || isOverBudget}>إنشاء الطلب</Button>
-            <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
+          <DialogFooter className="gap-2 sm:justify-start pt-2 border-t border-slate-100">
+            <Button
+              type="submit"
+              disabled={!donor || !code || !area || !center || !requestor || !desc}
+              className="bg-blue-600 hover:bg-blue-700"
+              data-testid="btn-submit-pr"
+            >
+              إنشاء الطلب
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-pr">إلغاء</Button>
           </DialogFooter>
         </form>
       </DialogContent>
