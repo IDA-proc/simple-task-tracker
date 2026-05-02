@@ -21,10 +21,6 @@ function saveRules(rules: StageRule[]) {
   localStorage.setItem(STAGE_SETTINGS_KEY, JSON.stringify(rules));
 }
 
-export function getActiveStageRules(): StageRule[] {
-  return loadRules();
-}
-
 export function StageSettings() {
   const [rules, setRules] = useState<StageRule[]>(loadRules);
   const [saved, setSaved] = useState(false);

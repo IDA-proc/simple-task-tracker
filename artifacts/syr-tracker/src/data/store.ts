@@ -14,18 +14,27 @@ export interface AppState {
   users: AppUser[];
 }
 
-const STORAGE_KEY = 'syr_tracker_data_v2';
+const STORAGE_KEY = 'syr_tracker_data_v3';
+
+// Migrate old storage keys (v1, v2) → discard, always use v3 fresh if first load
+const OLD_KEYS = ['syr_tracker_data_v1', 'syr_tracker_data_v2'];
+OLD_KEYS.forEach(k => localStorage.removeItem(k));
 
 const getInitialState = (): AppState => {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored) {
     try {
       const parsed = JSON.parse(stored);
-      // ensure users array exists (upgrade from older storage)
-      if (!parsed.users) parsed.users = INITIAL_USERS;
+      // Validate users exist and have passwords (guard against corrupt old data)
+      const hasValidUsers = Array.isArray(parsed.users) &&
+        parsed.users.length > 0 &&
+        parsed.users[0]?.password !== undefined;
+      if (!hasValidUsers) {
+        parsed.users = INITIAL_USERS;
+      }
       return parsed;
     } catch {
-      // fall through
+      // fall through to defaults
     }
   }
   return {
