@@ -2,7 +2,8 @@ import { ReactNode } from "react";
 import { useAuth } from "@/data/store";
 import { ROLE_ARABIC, ROLE_COLORS } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
-import { LogOut, ClipboardList } from "lucide-react";
+import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
+import { useStore } from "@/data/store";
 
 interface ShellProps {
   children: ReactNode;
@@ -10,64 +11,139 @@ interface ShellProps {
   onTabChange: (tab: string) => void;
 }
 
+// Tab definitions per role — each role gets Dashboard + their specific tabs
+const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> = {
+  Admin: [
+    { key: "dashboard",   label: "لوحة القيادة",     page: "dashboard" },
+    { key: "requests",    label: "جميع الطلبات",     page: "requests" },
+    { key: "procurement", label: "المشتريات",         page: "procurement" },
+    { key: "logistics",   label: "اللوجستيك",         page: "logistics" },
+    { key: "finance",     label: "المالية",            page: "finance" },
+    { key: "budget",      label: "الميزانية",          page: "budget" },
+    { key: "suppliers",   label: "الموردون",           page: "suppliers" },
+    { key: "locations",   label: "المواقع",            page: "locations" },
+    { key: "changelog",   label: "سجل التغييرات",     page: "changelog" },
+    { key: "users",       label: "المستخدمون",         page: "users" },
+    { key: "settings",    label: "الإعدادات",          page: "settings" },
+  ],
+  Management: [
+    { key: "dashboard",  label: "لوحة القيادة",   page: "dashboard" },
+    { key: "requests",   label: "جميع الطلبات",   page: "requests" },
+    { key: "budget",     label: "الميزانية",        page: "budget" },
+    { key: "procurement",label: "المشتريات",        page: "procurement" },
+    { key: "logistics",  label: "اللوجستيك",        page: "logistics" },
+    { key: "finance",    label: "المالية",           page: "finance" },
+    { key: "changelog",  label: "سجل التغييرات",   page: "changelog" },
+  ],
+  Programs: [
+    { key: "dashboard",  label: "لوحة القيادة",   page: "dashboard" },
+    { key: "requests",   label: "طلباتي",           page: "requests" },
+    { key: "budget",     label: "الميزانية",        page: "budget" },
+    { key: "locations",  label: "المواقع",          page: "locations" },
+  ],
+  Procurement: [
+    { key: "dashboard",  label: "لوحة القيادة",   page: "dashboard" },
+    { key: "requests",   label: "الطلبات الواردة", page: "requests" },
+    { key: "procurement",label: "المشتريات",        page: "procurement" },
+    { key: "suppliers",  label: "الموردون",         page: "suppliers" },
+  ],
+  Logistics: [
+    { key: "dashboard",  label: "لوحة القيادة",   page: "dashboard" },
+    { key: "requests",   label: "جدول التسليم",   page: "requests" },
+    { key: "logistics",  label: "اللوجستيك",        page: "logistics" },
+  ],
+  Finance: [
+    { key: "dashboard",  label: "لوحة القيادة",   page: "dashboard" },
+    { key: "requests",   label: "الملفات المالية", page: "requests" },
+    { key: "finance",    label: "المالية",           page: "finance" },
+    { key: "budget",     label: "الميزانية",        page: "budget" },
+  ],
+};
+
 export default function Shell({ children, activeTab, onTabChange }: ShellProps) {
   const { user, logout } = useAuth();
-  
+  const { state } = useStore();
+
   if (!user) return null;
 
-  const tabsByRole: Record<string, string[]> = {
-    Admin: ["Dashboard", "البرامج", "المشتريات", "اللوجستيك", "المالية", "الميزانية", "سجل التغييرات"],
-    Programs: ["طلباتي", "المواقع"],
-    Procurement: ["الطلبات الواردة", "الموردون"],
-    Logistics: ["جدول التسليم"],
-    Finance: ["الملفات المالية", "الميزانية"]
-  };
+  // Cash-blocked alert count (for Admin/Management badge)
+  const cashBlockedCount = state.prs.filter(p =>
+    p.finSt && (p.finSt.includes("كاش") || p.finSt.includes("cash") || p.finSt.includes("Cash"))
+  ).length;
 
-  const tabs = tabsByRole[user.role] || [];
+  const rawTabs = ROLE_TABS[user.role] || ROLE_TABS["Programs"];
+
+  // Filter by permissions
+  const tabs = rawTabs.filter(tab => {
+    if (user.role === "Admin") return true;
+    const perm = user.permissions[tab.page] || "none";
+    return perm !== "none";
+  });
+
+  const roleColor = ROLE_COLORS[user.role] || "bg-slate-600";
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col w-full">
+    <div className="min-h-screen bg-slate-50 flex flex-col w-full" dir="rtl">
       <header className="bg-slate-900 text-white sticky top-0 z-50 shadow-md">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={logout} className="text-slate-300 hover:text-white hover:bg-slate-800" data-testid="button-logout">
-              <LogOut className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3 text-right">
-              <div className="flex flex-col">
-                <span className="font-semibold text-sm leading-none">{user.name}</span>
-                <span className="text-xs text-slate-400 mt-1">{ROLE_ARABIC[user.role]}</span>
-              </div>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${ROLE_COLORS[user.role]} shadow-inner text-sm`}>
-                {user.name.substring(0, 2).toUpperCase()}
-              </div>
-            </div>
-          </div>
-          
+          {/* Right: logo */}
           <div className="flex items-center gap-3">
-            <h1 className="font-bold text-xl tracking-tight hidden sm:block">SYR Tracker</h1>
             <div className="bg-slate-800 p-2 rounded-md">
               <ClipboardList className="h-6 w-6 text-blue-400" />
             </div>
+            <h1 className="font-bold text-xl tracking-tight hidden sm:block">SYR Tracker</h1>
+          </div>
+
+          {/* Left: user + logout */}
+          <div className="flex items-center gap-3">
+            {/* Cash alert badge for Admin/Management */}
+            {(user.role === "Admin" || user.role === "Management") && cashBlockedCount > 0 && (
+              <div className="flex items-center gap-1.5 bg-red-600/20 border border-red-500/30 rounded-full px-3 py-1">
+                <AlertTriangle className="h-3.5 w-3.5 text-red-400 animate-pulse" />
+                <span className="text-xs text-red-300 font-medium">{cashBlockedCount} محتاج كاش</span>
+              </div>
+            )}
+            <div className="flex items-center gap-3 text-right">
+              <div className="flex flex-col items-end">
+                <span className="font-semibold text-sm leading-none">{user.name}</span>
+                <span className="text-xs text-slate-400 mt-1">{ROLE_ARABIC[user.role] || user.role}</span>
+              </div>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${roleColor} shadow-inner text-sm shrink-0`}>
+                {user.name.substring(0, 2)}
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={logout}
+              className="text-slate-300 hover:text-white hover:bg-slate-800"
+              title="تسجيل الخروج"
+            >
+              <LogOut className="h-5 w-5" />
+            </Button>
           </div>
         </div>
-        
+
+        {/* Tab bar */}
         <div className="bg-white border-b border-slate-200 shadow-sm overflow-x-auto overflow-y-hidden">
           <div className="container mx-auto px-4 flex gap-1 items-end pt-2 min-w-max">
             {tabs.map(tab => (
               <button
-                key={tab}
-                onClick={() => onTabChange(tab)}
-                className={`px-6 py-3 text-sm font-medium transition-all relative whitespace-nowrap ${
-                  activeTab === tab 
-                    ? "text-blue-700 bg-blue-50/50 rounded-t-lg" 
+                key={tab.key}
+                onClick={() => onTabChange(tab.key)}
+                className={`px-5 py-3 text-sm font-medium transition-all relative whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === tab.key
+                    ? "text-blue-700 bg-blue-50/50 rounded-t-lg"
                     : "text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-t-lg"
                 }`}
-                data-testid={`tab-${tab}`}
               >
-                {tab}
-                {activeTab === tab && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-700 rounded-t-md"></span>
+                {tab.label}
+                {/* Cash alert dot on dashboard tab */}
+                {tab.key === "dashboard" && cashBlockedCount > 0 && (user.role === "Admin" || user.role === "Management") && (
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                )}
+                {activeTab === tab.key && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-700 rounded-t-md" />
                 )}
               </button>
             ))}

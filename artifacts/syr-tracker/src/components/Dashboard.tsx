@@ -1,116 +1,347 @@
-import { useStore } from "@/data/store";
+import { useStore, useAuth } from "@/data/store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock } from "lucide-react";
+import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, TrendingUp, Users, Banknote, Truck } from "lucide-react";
 
 function daysBetween(a: Date, b: Date) {
   return Math.floor((b.getTime() - a.getTime()) / 86400000);
 }
-
 function parseLooseDate(d: string): Date | null {
   if (!d) return null;
-  const parsed = new Date(d);
-  return isNaN(parsed.getTime()) ? null : parsed;
+  const p = new Date(d);
+  return isNaN(p.getTime()) ? null : p;
 }
 
-const STAGE_NAMES = ["إنشاء الطلب", "استلام المشتريات", "إعداد أمر الشراء", "متفق على التسليم", "تم التسليم", "مكتمل ومدفوع"];
-const STAGE_COLORS = ["bg-slate-400", "bg-blue-500", "bg-indigo-500", "bg-orange-500", "bg-purple-500", "bg-emerald-500"];
-const STAGE_LIGHT = ["bg-slate-100", "bg-blue-50", "bg-indigo-50", "bg-orange-50", "bg-purple-50", "bg-emerald-50"];
+const STAGE_NAMES  = ["إنشاء الطلب","استلام المشتريات","إعداد أمر الشراء","متفق على التسليم","تم التسليم","مكتمل ومدفوع"];
+const STAGE_COLORS = ["bg-slate-400","bg-blue-500","bg-indigo-500","bg-orange-500","bg-purple-500","bg-emerald-500"];
 
 export default function Dashboard() {
   const { state } = useStore();
+  const { user } = useAuth();
   const { prs, budgetLines } = state;
-
-  const totalPRs = prs.length;
-  const activePRs = prs.filter(pr => pr.stage < 6).length;
-  const totalCommitted = prs
-    .filter(pr => pr.stage < 6)
-    .reduce((sum, pr) => sum + (pr.costUSD || pr.estCost), 0);
-
-  const totalBudget = budgetLines.reduce((sum, l) => sum + l.total, 0);
-  const baseSpentAll = budgetLines.reduce((sum, l) => sum + l.spent, 0);
-  const newlyPaid = prs.filter(pr => pr.stage === 6).reduce((sum, pr) => sum + (pr.costUSD || 0), 0);
-  const totalSpent = baseSpentAll + newlyPaid;
-  const availableBudget = totalBudget - totalSpent - totalCommitted;
-
-  const stageCounts = [1, 2, 3, 4, 5, 6].map(s => ({
-    stage: s,
-    count: prs.filter(pr => pr.stage === s).length,
-  }));
-  const maxCount = Math.max(...stageCounts.map(s => s.count), 1);
-
+  const role = user?.role || "";
   const now = new Date();
+
+  // ── Common derived data ──────────────────────────────────────────────
+  const activePRs    = prs.filter(p => p.stage < 6);
+  const completedPRs = prs.filter(p => p.stage === 6);
+  const totalBudget  = budgetLines.reduce((s, l) => s + l.total, 0);
+  const baseSpent    = budgetLines.reduce((s, l) => s + l.spent, 0);
+  const prPaid       = completedPRs.reduce((s, p) => s + (p.costUSD || 0), 0);
+  const totalSpent   = baseSpent + prPaid;
+  const committed    = activePRs.reduce((s, p) => s + (p.costUSD || p.estCost), 0);
+  const available    = totalBudget - totalSpent - committed;
+
   const overduePRs = prs
-    .filter(pr => {
-      if (pr.stage === 6 || pr.actualDel) return false;
-      const d = parseLooseDate(pr.reqDelivery);
-      return d && d < now;
-    })
-    .map(pr => {
-      const d = parseLooseDate(pr.reqDelivery)!;
-      return { ...pr, daysLate: daysBetween(d, now) };
-    })
+    .filter(p => { if (p.stage === 6 || p.actualDel) return false; const d = parseLooseDate(p.reqDelivery); return d && d < now; })
+    .map(p => { const d = parseLooseDate(p.reqDelivery)!; return { ...p, daysLate: daysBetween(d, now) }; })
     .sort((a, b) => b.daysLate - a.daysLate);
 
-  const donorsList = Array.from(new Set(budgetLines.map(b => b.donor)));
-  const donorBudgets = donorsList.map(donor => {
+  // Cash-blocked PRs
+  const cashBlockedPRs = prs.filter(p =>
+    p.finSt && (p.finSt.includes("كاش") || p.finSt.includes("cash") || p.finSt.includes("Cash"))
+  );
+
+  const stageCounts = [1,2,3,4,5,6].map(s => ({ stage:s, count: prs.filter(p => p.stage===s).length }));
+  const maxCount = Math.max(...stageCounts.map(s => s.count), 1);
+
+  const donorBudgets = Array.from(new Set(budgetLines.map(b => b.donor))).map(donor => {
     const lines = budgetLines.filter(b => b.donor === donor);
-    const donorTotal = lines.reduce((sum, l) => sum + l.total, 0);
-    const baseSpent = lines.reduce((sum, l) => sum + l.spent, 0);
-    const donorPRs = prs.filter(pr => pr.donor === donor);
-    const prSpent = donorPRs.filter(pr => pr.stage === 6).reduce((sum, pr) => sum + (pr.costUSD || 0), 0);
-    const prCommitted = donorPRs.filter(pr => pr.stage < 6).reduce((sum, pr) => sum + (pr.costUSD || pr.estCost), 0);
-    const totalDonorSpent = baseSpent + prSpent;
-    const available = donorTotal - totalDonorSpent - prCommitted;
-    const pctUsed = Math.round(((totalDonorSpent + prCommitted) / donorTotal) * 100);
-    return { donor, total: donorTotal, spent: totalDonorSpent, committed: prCommitted, available, pctUsed };
+    const dTotal = lines.reduce((s,l)=>s+l.total,0);
+    const dBase  = lines.reduce((s,l)=>s+l.spent,0);
+    const dPaid  = prs.filter(p=>p.donor===donor&&p.stage===6).reduce((s,p)=>s+(p.costUSD||0),0);
+    const dComm  = prs.filter(p=>p.donor===donor&&p.stage<6).reduce((s,p)=>s+(p.costUSD||p.estCost),0);
+    const dSpent = dBase + dPaid;
+    const pct    = Math.round(((dSpent+dComm)/dTotal)*100);
+    return { donor, total:dTotal, spent:dSpent, committed:dComm, available:dTotal-dSpent-dComm, pct };
   });
 
-  const stats = [
-    { label: "إجمالي الطلبات", value: totalPRs, sub: `${activePRs} نشط`, icon: FileText, color: "text-blue-600", bg: "bg-blue-50", border: "border-r-4 border-blue-500" },
-    { label: "طلبات نشطة", value: activePRs, sub: `${totalPRs - activePRs} مكتمل`, icon: AlertCircle, color: "text-orange-600", bg: "bg-orange-50", border: "border-r-4 border-orange-500" },
-    { label: "إجمالي الالتزامات", value: `$${totalCommitted.toLocaleString()}`, sub: "USD", icon: DollarSign, color: "text-purple-600", bg: "bg-purple-50", border: "border-r-4 border-purple-500" },
-    { label: "الميزانية المتاحة", value: `$${availableBudget.toLocaleString()}`, sub: `من إجمالي $${totalBudget.toLocaleString()}`, icon: Wallet, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-r-4 border-emerald-500" },
-  ];
+  // ── Smart insights ───────────────────────────────────────────────────
+  const insights: { text: string; level: "info"|"warn"|"danger" }[] = [];
+  if (cashBlockedPRs.length > 0)
+    insights.push({ text: `${cashBlockedPRs.length} طلب متوقف بسبب عدم توفر الكاش — يحتاج تدخل فوري`, level:"danger" });
+  if (overduePRs.length > 0)
+    insights.push({ text: `${overduePRs.length} طلب تجاوز موعد التسليم المطلوب`, level:"warn" });
+  const oomDonors = donorBudgets.filter(d => d.pct >= 90);
+  if (oomDonors.length > 0)
+    insights.push({ text: `تنبيه: ${oomDonors.map(d=>d.donor).join("، ")} استنفدت أكثر من 90% من ميزانيتها`, level:"warn" });
+  const pendingPayment = prs.filter(p => p.stage === 5).length;
+  if (pendingPayment > 0)
+    insights.push({ text: `${pendingPayment} طلب منتظر الدفع — مرحلة التسليم مكتملة`, level:"info" });
+  if (available < committed * 0.5)
+    insights.push({ text: `الميزانية المتاحة أقل من 50% من الالتزامات الحالية`, level:"warn" });
+  if (insights.length === 0)
+    insights.push({ text: "كل شيء يسير بشكل طبيعي — لا توجد تحذيرات حالياً", level:"info" });
 
-  return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-slate-800">لوحة القيادة</h2>
+  const insightColors = { info:"bg-blue-50 border-blue-200 text-blue-800", warn:"bg-amber-50 border-amber-200 text-amber-800", danger:"bg-red-50 border-red-200 text-red-800" };
+  const insightIcons  = { info:"🔵", warn:"⚠️", danger:"🔴" };
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map(({ label, value, sub, icon: Icon, color, bg, border }) => (
-          <Card key={label} className={`shadow-sm ${border}`}>
-            <CardContent className="p-5 flex items-center justify-between gap-4">
+  // ── Role-specific primary section ───────────────────────────────────
+  const renderRolePrimary = () => {
+    if (role === "Programs") {
+      const myPRs = prs; // programs sees all their submitted
+      const myActive = myPRs.filter(p=>p.stage<6);
+      const myDone   = myPRs.filter(p=>p.stage===6);
+      const myOverdue = overduePRs;
+      return (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-blue-500 pr-3">معلومات قسم البرامج</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="border-r-4 border-blue-500 bg-blue-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">طلباتي النشطة</p>
+                <p className="text-3xl font-bold text-blue-700 font-mono">{myActive.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">مكتمل</p>
+                <p className="text-3xl font-bold text-emerald-700 font-mono">{myDone.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-red-500 bg-red-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">متأخر</p>
+                <p className="text-3xl font-bold text-red-600 font-mono">{myOverdue.length}</p>
+              </CardContent>
+            </Card>
+          </div>
+          <div className="bg-white rounded-lg border border-blue-100 p-3">
+            <p className="text-xs font-semibold text-slate-500 mb-2">الميزانية المتاحة</p>
+            <p className="text-2xl font-bold text-emerald-700 font-mono">${available.toLocaleString()}</p>
+            <p className="text-xs text-slate-400 mt-1">من إجمالي ${totalBudget.toLocaleString()}</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (role === "Procurement") {
+      const pendingPO = prs.filter(p => p.stage===1||p.stage===2);
+      const inProgress = prs.filter(p => p.stage===3||p.stage===4);
+      const waitingDel = prs.filter(p => p.stage===4);
+      return (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-orange-500 pr-3">معلومات قسم المشتريات</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="border-r-4 border-orange-500 bg-orange-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">بانتظار المعالجة</p>
+                <p className="text-3xl font-bold text-orange-700 font-mono">{pendingPO.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-indigo-500 bg-indigo-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">قيد التنفيذ</p>
+                <p className="text-3xl font-bold text-indigo-700 font-mono">{inProgress.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-amber-500 bg-amber-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">بانتظار التسليم</p>
+                <p className="text-3xl font-bold text-amber-700 font-mono">{waitingDel.length}</p>
+              </CardContent>
+            </Card>
+          </div>
+          {overduePRs.length > 0 && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+              <p className="text-xs font-bold text-red-700">{overduePRs.length} طلب متأخر عن الموعد المطلوب</p>
+              {overduePRs.slice(0,2).map(p => <p key={p.id} className="text-xs text-red-600 mt-1 font-mono">{p.id} — تأخر {p.daysLate} يوم</p>)}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (role === "Logistics") {
+      const awaitingDel = prs.filter(p => p.stage===4);
+      const delivered   = prs.filter(p => p.actualDel);
+      return (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-emerald-500 pr-3">معلومات قسم اللوجستيك</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">بانتظار التسليم</p>
+                <p className="text-3xl font-bold text-emerald-700 font-mono">{awaitingDel.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-blue-500 bg-blue-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">تم التسليم</p>
+                <p className="text-3xl font-bold text-blue-700 font-mono">{delivered.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-red-500 bg-red-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">متأخر</p>
+                <p className="text-3xl font-bold text-red-600 font-mono">{overduePRs.length}</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
+    if (role === "Finance") {
+      const pendingPay  = prs.filter(p => p.stage===5);
+      const cashBlocked = cashBlockedPRs;
+      return (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-purple-500 pr-3">معلومات قسم المالية</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="border-r-4 border-purple-500 bg-purple-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">بانتظار الدفع</p>
+                <p className="text-3xl font-bold text-purple-700 font-mono">{pendingPay.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-red-500 bg-red-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">محتاج كاش</p>
+                <p className="text-3xl font-bold text-red-600 font-mono">{cashBlocked.length}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">مدفوع هذا الشهر</p>
+                <p className="text-3xl font-bold text-emerald-700 font-mono">${prPaid.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+          </div>
+          {cashBlocked.length > 0 && (
+            <div className="bg-red-50 border border-red-300 rounded-lg p-3 space-y-1">
+              <p className="text-xs font-bold text-red-700 flex items-center gap-1"><Banknote className="h-3 w-3" /> طلبات تنتظر توفر الكاش:</p>
+              {cashBlocked.map(p => (
+                <div key={p.id} className="flex justify-between text-xs text-red-600 font-mono">
+                  <span>{p.id}</span>
+                  <span>${(p.costUSD||p.estCost).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (role === "Management") {
+      const totalVal = prs.reduce((s,p)=>s+(p.costUSD||p.estCost),0);
+      return (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-rose-500 pr-3">ملخص الإدارة — نظرة شاملة</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="border-r-4 border-slate-500 bg-slate-50">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">إجمالي الطلبات</p>
+                <p className="text-3xl font-bold text-slate-700 font-mono">{prs.length}</p>
+                <p className="text-xs text-slate-400">{activePRs.length} نشط · {completedPRs.length} مكتمل</p>
+              </CardContent>
+            </Card>
+            <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
+              <CardContent className="p-4 text-right">
+                <p className="text-xs text-slate-500">إجمالي قيمة الطلبات</p>
+                <p className="text-2xl font-bold text-emerald-700 font-mono">${totalVal.toLocaleString()}</p>
+              </CardContent>
+            </Card>
+          </div>
+          {cashBlockedPRs.length > 0 && (
+            <div className="bg-red-100 border-2 border-red-400 rounded-lg p-4 animate-pulse">
+              <p className="font-bold text-red-800 flex items-center gap-2 text-sm">
+                <AlertTriangle className="h-4 w-4" />
+                تنبيه عاجل: {cashBlockedPRs.length} طلب متوقف بسبب عدم توفر الكاش
+              </p>
+              {cashBlockedPRs.map(p => (
+                <div key={p.id} className="mt-2 flex justify-between text-xs text-red-700 font-mono">
+                  <span>{p.id} — {p.desc?.substring(0,40)}</span>
+                  <span className="font-bold">${(p.costUSD||p.estCost).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Admin
+    return (
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label:"إجمالي الطلبات", val:prs.length, sub:`${activePRs.length} نشط`, icon:FileText,      color:"text-blue-600",   bg:"bg-blue-50",   border:"border-blue-500" },
+          { label:"الالتزامات",     val:`$${committed.toLocaleString()}`, sub:"USD", icon:DollarSign, color:"text-purple-600", bg:"bg-purple-50", border:"border-purple-500" },
+          { label:"الميزانية المتاحة", val:`$${available.toLocaleString()}`, sub:`من $${totalBudget.toLocaleString()}`, icon:Wallet, color:"text-emerald-600", bg:"bg-emerald-50", border:"border-emerald-500" },
+          { label:"متأخرات",        val:overduePRs.length, sub:"طلب متأخر", icon:AlertCircle, color:"text-red-600", bg:"bg-red-50", border:"border-red-500" },
+        ].map(({ label, val, sub, icon: Icon, color, bg, border }) => (
+          <Card key={label} className={`border-r-4 ${border}`}>
+            <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="text-right flex-1">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">{label}</p>
-                <p className="text-3xl font-bold text-slate-800 font-mono leading-none">{value}</p>
-                <p className="text-xs text-slate-400 mt-1.5">{sub}</p>
+                <p className="text-xs text-slate-500 mb-1">{label}</p>
+                <p className="text-2xl font-bold text-slate-800 font-mono">{val}</p>
+                <p className="text-xs text-slate-400 mt-1">{sub}</p>
               </div>
-              <div className={`${bg} p-3 rounded-xl shrink-0`}>
-                <Icon className={`h-6 w-6 ${color}`} />
-              </div>
+              <div className={`${bg} p-2.5 rounded-lg shrink-0`}><Icon className={`h-5 w-5 ${color}`} /></div>
             </CardContent>
           </Card>
         ))}
       </div>
+    );
+  };
 
+  return (
+    <div className="space-y-6" dir="rtl">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold text-slate-800">لوحة القيادة</h2>
+        <span className="text-xs text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
+          {new Date().toLocaleDateString("ar-SY", { weekday:"long", year:"numeric", month:"long", day:"numeric" })}
+        </span>
+      </div>
+
+      {/* Cash Alert — always visible to Admin/Management/Finance */}
+      {(role === "Admin" || role === "Management") && cashBlockedPRs.length > 0 && (
+        <div className="bg-red-100 border-2 border-red-500 rounded-xl p-4 flex gap-3 items-start shadow-sm">
+          <Banknote className="h-6 w-6 text-red-600 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-bold text-red-800 text-sm">{cashBlockedPRs.length} طلب متوقف — محتاج توفر كاش قبل التنفيذ</p>
+            <div className="mt-2 space-y-1">
+              {cashBlockedPRs.map(p => (
+                <div key={p.id} className="flex justify-between text-xs text-red-700 bg-white/60 rounded px-2 py-1 font-mono">
+                  <span className="font-bold">{p.id}</span>
+                  <span className="text-slate-600 max-w-xs truncate">{p.finSt}</span>
+                  <span className="font-bold">${(p.costUSD||p.estCost).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Smart Insights */}
+      <div className="space-y-2">
+        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">تحليل ذكي</h3>
+        <div className="space-y-2">
+          {insights.map((ins, i) => (
+            <div key={i} className={`rounded-lg border px-4 py-2.5 text-sm flex items-center gap-2 ${insightColors[ins.level]}`}>
+              <span className="text-base">{insightIcons[ins.level]}</span>
+              <span>{ins.text}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Role-primary section */}
+      {renderRolePrimary()}
+
+      {/* Pipeline — always shown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="col-span-1 lg:col-span-2 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold text-slate-700">مسار الطلبات — Pipeline</CardTitle>
+            <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide">مسار الطلبات — Pipeline</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {stageCounts.map((s, i) => (
               <div key={s.stage} className="flex items-center gap-3">
-                <div className="w-36 text-sm text-slate-600 font-medium text-right shrink-0">{STAGE_NAMES[i]}</div>
+                <div className="w-40 text-sm text-slate-600 font-medium text-right shrink-0">{STAGE_NAMES[i]}</div>
                 <div className="flex-1 bg-slate-100 rounded-full h-5 overflow-hidden relative">
-                  <div
-                    className={`h-full ${STAGE_COLORS[i]} rounded-full transition-all duration-700`}
-                    style={{ width: `${s.count === 0 ? 0 : Math.max(4, (s.count / maxCount) * 100)}%` }}
-                  />
+                  <div className={`h-full ${STAGE_COLORS[i]} rounded-full transition-all duration-700`} style={{ width:`${s.count===0?0:Math.max(4,(s.count/maxCount)*100)}%` }} />
                 </div>
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 ${s.count > 0 ? STAGE_COLORS[i] : 'bg-slate-300'}`}>
-                  {s.count}
-                </div>
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 ${s.count>0?STAGE_COLORS[i]:'bg-slate-300'}`}>{s.count}</div>
               </div>
             ))}
           </CardContent>
@@ -118,33 +349,29 @@ export default function Dashboard() {
 
         <Card className="col-span-1 shadow-sm border-red-200 bg-red-50/20">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-bold flex items-center gap-2 text-red-800">
+            <CardTitle className="text-sm font-bold flex items-center gap-2 text-red-800">
               <AlertTriangle className="h-4 w-4" />
               متأخرات التسليم
-              {overduePRs.length > 0 && (
-                <span className="mr-auto bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">{overduePRs.length}</span>
-              )}
+              {overduePRs.length > 0 && <span className="mr-auto bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">{overduePRs.length}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {overduePRs.length === 0 ? (
-              <div className="text-center text-slate-400 py-8 flex flex-col items-center gap-2">
+              <div className="text-center text-slate-400 py-6 flex flex-col items-center gap-2">
                 <Clock className="h-8 w-8 text-slate-300" />
                 <p className="text-sm">لا يوجد طلبات متأخرة</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-52 overflow-y-auto">
                 {overduePRs.map(pr => (
                   <div key={pr.id} className="bg-white p-3 rounded-lg border border-red-100 shadow-sm">
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-mono text-xs font-bold text-slate-600">{pr.id}</span>
-                      <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">
-                        +{pr.daysLate} يوم
-                      </span>
+                      <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">+{pr.daysLate} يوم</span>
                     </div>
-                    <p className="text-sm text-slate-700 truncate mb-1.5" title={pr.desc}>{pr.desc}</p>
+                    <p className="text-sm text-slate-700 truncate mb-1" title={pr.desc}>{pr.desc}</p>
                     <div className="flex justify-between text-xs text-slate-400">
-                      <span>{pr.area} — {pr.center}</span>
+                      <span>{pr.area}</span>
                       <span className="font-mono text-red-500">{pr.reqDelivery}</span>
                     </div>
                   </div>
@@ -155,38 +382,39 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <Card className="shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-bold text-slate-700">ملخص الميزانية حسب المانح</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-5">
-            {donorBudgets.map(db => (
-              <div key={db.donor} className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-bold text-slate-800">{db.donor}</span>
-                  <div className="flex items-center gap-3 font-mono text-xs text-slate-500">
-                    <span>الإجمالي: <strong className="text-slate-700">${db.total.toLocaleString()}</strong></span>
-                    <span className={`font-bold px-2 py-0.5 rounded ${db.pctUsed >= 90 ? 'bg-red-100 text-red-700' : db.pctUsed >= 70 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                      {db.pctUsed}% مستخدم
-                    </span>
+      {/* Budget summary — visible to all except Procurement/Logistics */}
+      {(role === "Admin" || role === "Management" || role === "Finance" || role === "Programs") && (
+        <Card className="shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide">ملخص الميزانية حسب المانح</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-5">
+              {donorBudgets.map(db => (
+                <div key={db.donor} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-bold text-slate-800">{db.donor}</span>
+                    <div className="flex items-center gap-2 font-mono text-xs">
+                      <span className="text-slate-500">الإجمالي: <strong>${db.total.toLocaleString()}</strong></span>
+                      <span className={`font-bold px-2 py-0.5 rounded ${db.pct>=90?'bg-red-100 text-red-700':db.pct>=70?'bg-amber-100 text-amber-700':'bg-emerald-100 text-emerald-700'}`}>{db.pct}%</span>
+                    </div>
+                  </div>
+                  <div className="h-3 w-full bg-slate-100 rounded-full flex overflow-hidden">
+                    <div className="h-full bg-red-500 rounded-r-full" style={{ width:`${Math.min(100,(db.spent/db.total)*100)}%` }} />
+                    <div className="h-full bg-amber-400" style={{ width:`${Math.min(100-(db.spent/db.total)*100,(db.committed/db.total)*100)}%` }} />
+                    <div className="h-full bg-emerald-400 rounded-l-full flex-1" />
+                  </div>
+                  <div className="flex justify-between text-xs text-slate-500 font-mono">
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block"/>مصروف: ${db.spent.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block"/>التزامات: ${db.committed.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"/>متاح: ${db.available.toLocaleString()}</span>
                   </div>
                 </div>
-                <div className="h-3 w-full bg-slate-100 rounded-full flex overflow-hidden shadow-inner">
-                  <div className="h-full bg-red-500 transition-all duration-500 rounded-r-full" style={{ width: `${Math.min(100, (db.spent / db.total) * 100)}%` }} title={`مصروف: $${db.spent.toLocaleString()}`} />
-                  <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${Math.min(100 - (db.spent / db.total) * 100, (db.committed / db.total) * 100)}%` }} title={`التزامات: $${db.committed.toLocaleString()}`} />
-                  <div className="h-full bg-emerald-500 rounded-l-full flex-1" title={`متاح: $${db.available.toLocaleString()}`} />
-                </div>
-                <div className="flex justify-between text-xs text-slate-500 font-mono">
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> مصروف: ${db.spent.toLocaleString()}</span>
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> التزامات: ${db.committed.toLocaleString()}</span>
-                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> متاح: ${db.available.toLocaleString()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

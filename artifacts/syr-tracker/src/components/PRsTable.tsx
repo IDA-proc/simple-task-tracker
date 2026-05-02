@@ -9,7 +9,7 @@ import { Edit, Eye, Search, X, AlertTriangle } from "lucide-react";
 interface PRsTableProps {
   prs: PR[];
   userRole: string;
-  onEdit: (pr: PR) => void;
+  onEdit?: (pr: PR) => void;
 }
 
 const STAGE_LABELS = ["إنشاء", "استلام", "إعداد PO", "قيد التسليم", "تم التسليم", "مكتمل"];
@@ -169,16 +169,18 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                     )}
                   </TableCell>
                   <TableCell className="text-center">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onEdit(pr)}
-                      className={canEdit(userRole, pr) ? "text-blue-500 hover:text-blue-700 hover:bg-blue-50" : "text-slate-300 hover:text-slate-500 hover:bg-slate-50"}
-                      data-testid={`btn-edit-pr-${pr.id}`}
-                      title={canEdit(userRole, pr) ? "تعديل" : "عرض"}
-                    >
-                      {canEdit(userRole, pr) ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
+                    {onEdit && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onEdit(pr)}
+                        className={canEdit(userRole, pr) ? "text-blue-500 hover:text-blue-700 hover:bg-blue-50" : "text-slate-300 hover:text-slate-500 hover:bg-slate-50"}
+                        data-testid={`btn-edit-pr-${pr.id}`}
+                        title={canEdit(userRole, pr) ? "تعديل" : "عرض"}
+                      >
+                        {canEdit(userRole, pr) ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               );

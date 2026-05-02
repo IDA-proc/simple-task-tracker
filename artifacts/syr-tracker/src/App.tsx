@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Login from "@/components/Login";
 import Shell from "@/components/Shell";
 import { MainContent } from "@/components/MainContent";
@@ -8,31 +8,36 @@ import { Toaster } from "@/components/ui/toaster";
 
 const queryClient = new QueryClient();
 
+const DEFAULT_TAB_PER_ROLE: Record<string, string> = {
+  Admin:       "dashboard",
+  Management:  "dashboard",
+  Programs:    "dashboard",
+  Procurement: "dashboard",
+  Logistics:   "dashboard",
+  Finance:     "dashboard",
+};
+
 function App() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>("Dashboard");
+  const [activeTab, setActiveTab] = useState<string>("dashboard");
 
-  // Reset tab on role change to ensure valid tab
-  if (user && activeTab === "Dashboard" && user.role !== "Admin") {
-    const defaultTabs: Record<string, string> = {
-      Programs: "طلباتي",
-      Procurement: "الطلبات الواردة",
-      Logistics: "جدول التسليم",
-      Finance: "الملفات المالية"
-    };
-    setActiveTab(defaultTabs[user.role] || "طلباتي");
-  }
+  // When user changes (login/logout), reset to default tab for their role
+  useEffect(() => {
+    if (user) {
+      setActiveTab(DEFAULT_TAB_PER_ROLE[user.role] || "dashboard");
+    }
+  }, [user?.id]);
 
   return (
     <QueryClientProvider client={queryClient}>
-        {!user ? (
-          <Login />
-        ) : (
-          <Shell activeTab={activeTab} onTabChange={setActiveTab}>
-            <MainContent activeTab={activeTab} />
-          </Shell>
-        )}
-        <Toaster />
+      {!user ? (
+        <Login />
+      ) : (
+        <Shell activeTab={activeTab} onTabChange={setActiveTab}>
+          <MainContent activeTab={activeTab} />
+        </Shell>
+      )}
+      <Toaster />
     </QueryClientProvider>
   );
 }
