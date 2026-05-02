@@ -1,6 +1,7 @@
 import { useStore, useAuth } from "@/data/store";
+import { isCashBlocked } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, TrendingUp, Users, Banknote, Truck } from "lucide-react";
+import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, Banknote } from "lucide-react";
 
 function daysBetween(a: Date, b: Date) {
   return Math.floor((b.getTime() - a.getTime()) / 86400000);
@@ -38,7 +39,7 @@ export default function Dashboard() {
 
   // Cash-blocked PRs
   const cashBlockedPRs = prs.filter(p =>
-    p.finSt && (p.finSt.includes("كاش") || p.finSt.includes("cash") || p.finSt.includes("Cash"))
+    isCashBlocked(p)
   );
 
   const stageCounts = [1,2,3,4,5,6].map(s => ({ stage:s, count: prs.filter(p => p.stage===s).length }));

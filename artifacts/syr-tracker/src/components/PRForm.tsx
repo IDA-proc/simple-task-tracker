@@ -55,10 +55,15 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
   const isNearBudget = costNum > 0 && costNum > available * 0.8 && !isOverBudget;
   const isOkBudget   = costNum > 0 && !isOverBudget && !isNearBudget;
 
+  const [overBudgetConfirmed, setOverBudgetConfirmed] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!donor || !code || !area || !center) return;
-    if (isOverBudget && !confirm("⚠️ التكلفة تتجاوز الميزانية المتاحة. هل تريد المتابعة؟")) return;
+    if (isOverBudget && !overBudgetConfirmed) {
+      setOverBudgetConfirmed(true);
+      return;
+    }
     onSubmit({
       date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       donor, code, area, center, requestor,
@@ -215,14 +220,20 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
             <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder="وصف تفصيلي للطلب…" data-testid="textarea-desc" />
           </div>
 
+          {overBudgetConfirmed && isOverBudget && (
+            <div className="bg-red-50 border border-red-300 rounded-lg p-3 text-sm text-red-800 font-medium text-right">
+              ⚠️ التكلفة تتجاوز الميزانية المتاحة. اضغط "إنشاء الطلب" مرة أخرى للتأكيد، أو عدّل التكلفة.
+            </div>
+          )}
+
           <DialogFooter className="gap-2 sm:justify-start pt-2 border-t border-slate-100">
             <Button
               type="submit"
               disabled={!donor || !code || !area || !center || !requestor || !desc}
-              className="bg-blue-600 hover:bg-blue-700"
+              className={overBudgetConfirmed && isOverBudget ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"}
               data-testid="btn-submit-pr"
             >
-              إنشاء الطلب
+              {overBudgetConfirmed && isOverBudget ? "تأكيد الإنشاء رغم تجاوز الميزانية" : "إنشاء الطلب"}
             </Button>
             <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-pr">إلغاء</Button>
           </DialogFooter>

@@ -271,6 +271,15 @@ export const ROLE_ARABIC: Record<string, string> = {
   Finance:     "قسم المالية",
 };
 
+/** Returns true if this PR is stalled waiting for cash payment */
+export function isCashBlocked(pr: { finSt?: string }): boolean {
+  if (!pr.finSt) return false;
+  return (
+    pr.finSt.includes("كاش") ||
+    pr.finSt.toLowerCase().includes("cash")
+  );
+}
+
 export const ALL_PAGES: { key: PageKey; label: string; roles: string[] }[] = [
   { key:"dashboard",    label:"لوحة القيادة",     roles:["Admin","Management","Programs","Procurement","Logistics","Finance"] },
   { key:"requests",     label:"الطلبات",           roles:["Admin","Programs","Procurement","Logistics","Finance"] },

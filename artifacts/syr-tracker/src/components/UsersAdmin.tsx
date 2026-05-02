@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Plus, Edit, Shield, Eye, EyeOff, CheckSquare, Square } from "lucide-react";
+import { Users, Plus, Edit, Shield, Eye, EyeOff } from "lucide-react";
 
 const PERM_OPTIONS: { value: PermLevel; label: string; color: string }[] = [
   { value: "none", label: "محجوب",  color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -165,7 +165,7 @@ export function UsersAdmin() {
             if (editingUser) {
               updateUser(editingUser.id, data);
             } else {
-              const newId = "U" + Date.now().toString().slice(-4);
+              const newId = "U" + Date.now().toString(36).toUpperCase();
               addUser({ id: newId, ...data, permissions: data.permissions || {} } as AppUser);
             }
             setIsAdding(false);

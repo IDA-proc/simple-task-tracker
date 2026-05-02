@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { useAuth } from "@/data/store";
+import { isCashBlocked } from "@/data/initialData";
 import { ROLE_ARABIC, ROLE_COLORS } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
@@ -68,7 +69,7 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
 
   // Cash-blocked alert count (for Admin/Management badge)
   const cashBlockedCount = state.prs.filter(p =>
-    p.finSt && (p.finSt.includes("كاش") || p.finSt.includes("cash") || p.finSt.includes("Cash"))
+    isCashBlocked(p)
   ).length;
 
   const rawTabs = ROLE_TABS[user.role] || ROLE_TABS["Programs"];

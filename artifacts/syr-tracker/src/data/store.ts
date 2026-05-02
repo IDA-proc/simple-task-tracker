@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   PR, BudgetLine, Supplier, Location, ChangelogEntry, AppUser,
   INITIAL_PRS, INITIAL_BUDGET_LINES, INITIAL_SUPPLIERS, INITIAL_LOCATIONS, INITIAL_USERS,
-  ROLE_COLORS, PermLevel
+  PermLevel
 } from './initialData';
 
 export interface AppState {
@@ -135,7 +135,7 @@ export const useAuth = () => {
     return () => { authListeners.delete(listener); };
   }, []);
 
-  const login = (appUser: AppUser): boolean => {
+  const login = (appUser: AppUser): void => {
     currentUser = {
       id: appUser.id,
       name: appUser.name,
@@ -146,7 +146,6 @@ export const useAuth = () => {
     };
     sessionStorage.setItem('syr_user', JSON.stringify(currentUser));
     authListeners.forEach(l => l());
-    return true;
   };
 
   const logout = () => {
