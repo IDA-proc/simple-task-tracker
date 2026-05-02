@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYR Procurement Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --prog:#2563eb; --prog-lt:#dbeafe; --prog-dk:#1e3a8a;
+  --proc:#ea580c; --proc-lt:#ffedd5; --proc-dk:#7c2d12;
+  --log:#16a34a;  --log-lt:#dcfce7;  --log-dk:#14532d;
+  --fin:#7c3aed;  --fin-lt:#ede9fe;  --fin-dk:#3b0764;
+  --admin:#0f172a;
+  --bg:#f1f5f9; --surface:#fff;
+  --border:#e2e8f0; --border2:#cbd5e1;
+  --text:#0f172a; --muted:#64748b; --subtle:#94a3b8;
+  --danger:#dc2626; --success:#16a34a; --warning:#d97706;
+  --r:10px; --r-lg:16px;
+  --sh: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.06);
+  --sh-lg: 0 8px 32px rgba(0,0,0,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'IBM Plex Sans Arabic',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+
+/* ══════════════════════ LOGIN ══════════════════════ */
+#login{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(150deg,#0f172a 0%,#1e3a5f 55%,#0f172a 100%);
+}
+.lc{background:#fff;border-radius:20px;padding:48px 40px;width:420px;box-shadow:var(--sh-lg)}
+.lc-brand{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.lc-title{font-size:28px;font-weight:700;margin-bottom:6px}
+.lc-sub{font-size:13px;color:var(--muted);margin-bottom:36px;line-height:1.7}
+.fl{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:7px}
+.fi{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--r);font-size:14px;color:var(--text);background:#f8fafc;outline:none;transition:border-color .15s,box-shadow .15s}
+.fi:focus{border-color:var(--prog);box-shadow:0 0 0 3px #dbeafe;background:#fff}
+.fg{margin-bottom:18px}
+.role-hint{margin-bottom:24px;padding:12px 14px;background:#f8fafc;border-radius:var(--r);border:1px solid var(--border);font-size:12px;color:var(--muted);line-height:1.6;min-height:44px}
+.lbtn{width:100%;padding:14px;background:#0f172a;color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:700;letter-spacing:.02em;transition:background .2s,transform .1s}
+.lbtn:hover{background:#1e293b}
+.lbtn:active{transform:scale(.99)}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
+.rg-item{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--muted)}
+.rg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ══════════════════════ SHELL ══════════════════════ */
+#app{display:none;flex-direction:column;min-height:100vh}
+
+/* TOP BAR */
+.topbar{height:58px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:200;box-shadow:0 1px 0 var(--border)}
+.tb-left{display:flex;align-items:center;gap:14px}
+.tb-logo{font-size:13px;font-weight:700;letter-spacing:.03em}
+.tb-logo span{color:var(--muted);font-weight:400}
+.role-pill{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.tb-right{display:flex;align-items:center;gap:10px}
+.tb-user{font-size:12px;color:var(--muted)}
+.outbtn{font-size:12px;font-weight:600;color:var(--muted);background:none;border:1.5px solid var(--border);padding:5px 14px;border-radius:8px;transition:all .15s}
+.outbtn:hover{background:var(--bg);color:var(--text);border-color:var(--border2)}
+
+/* NAV */
+.nav{background:#fff;border-bottom:1px solid var(--border);padding:0 24px;display:flex;gap:2px;position:sticky;top:58px;z-index:199;overflow-x:auto}
+.nt{padding:13px 16px;font-size:13px;font-weight:500;color:var(--muted);border:none;background:none;border-bottom:2.5px solid transparent;transition:all .15s;white-space:nowrap}
+.nt:hover{color:var(--text)}
+.nt.on{color:var(--prog);border-bottom-color:var(--prog);font-weight:600}
+
+/* CONTENT */
+.content{padding:24px;max-width:1400px;margin:0 auto;width:100%}
+
+/* ══════════════════════ CARDS ══════════════════════ */
+.card{background:#fff;border-radius:var(--r-lg);border:1px solid var(--border);box-shadow:var(--sh);overflow:hidden;margin-bottom:20px}
+.ch{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.ct{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat{background:#fff;border-radius:var(--r-lg);border:1px solid var(--border);box-shadow:var(--sh);padding:20px 22px}
+.stat-lbl{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.stat-val{font-size:30px;font-weight:700;font-family:'IBM Plex Mono',monospace;line-height:1}
+.stat-sub{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* TABLE */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:10px 16px;text-align:right;background:#f8fafc;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+.tc{text-align:center}
+.tm{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.b1{background:#dbeafe;color:#1e40af}
+.b2{background:#ffedd5;color:#9a3412}
+.b3{background:#dcfce7;color:#14532d}
+.b4{background:#ede9fe;color:#4c1d95}
+.b5{background:#fef3c7;color:#78350f}
+.b6{background:#d1fae5;color:#065f46}
+.bover{background:#fee2e2;color:#991b1b}
+.bok{background:#d1fae5;color:#065f46}
+.bwarn{background:#fef3c7;color:#92400e}
+
+/* PIPELINE BARS */
+.pipe{padding:20px;display:flex;flex-direction:column;gap:10px}
+.pr{display:flex;align-items:center;gap:12px}
+.pl{font-size:12px;font-weight:500;width:190px;flex-shrink:0}
+.pb{flex:1;height:9px;border-radius:9px;background:var(--border);overflow:hidden}
+.pf{height:100%;border-radius:9px;transition:width 1s cubic-bezier(.16,1,.3,1)}
+.pn{font-size:12px;font-weight:700;font-family:'IBM Plex Mono',monospace;width:28px;text-align:center;flex-shrink:0}
+
+/* OVERDUE */
+.ov-list{padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.ov-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:10px;background:#fff5f5;border:1px solid #fecaca;gap:12px}
+.ov-id{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--danger)}
+.ov-desc{font-size:13px;margin:2px 0}
+.ov-meta{font-size:11px;color:var(--muted)}
+.ov-days{font-size:13px;font-weight:700;color:var(--danger);white-space:nowrap}
+
+/* BUDGET BARS */
+.bud-list{padding:16px 20px;display:flex;flex-direction:column;gap:16px}
+.bud-item{display:flex;flex-direction:column;gap:6px}
+.bud-head{display:flex;align-items:center;justify-content:space-between}
+.bud-name{font-size:13px;font-weight:600}
+.bud-nums{display:flex;gap:16px;font-size:12px;color:var(--muted)}
+.bud-num strong{color:var(--text);font-weight:700}
+.bud-track{height:8px;border-radius:8px;background:var(--border);overflow:hidden;display:flex}
+.bud-spent{background:#ef4444;border-radius:8px 0 0 8px;transition:width .8s}
+.bud-commit{background:#f59e0b;transition:width .8s}
+.bud-avail{background:#22c55e;border-radius:0 8px 8px 0;flex:1}
+
+/* FORM OVERLAY */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px)}
+.fcard{background:#fff;border-radius:20px;padding:32px;width:580px;max-height:88vh;overflow-y:auto;box-shadow:var(--sh-lg)}
+.ftitle{font-size:18px;font-weight:700;margin-bottom:24px;display:flex;align-items:center;gap:10px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fg2{grid-column:1/-1}
+.flabel{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:6px}
+.finput,.fselect,.ftextarea{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;color:var(--text);background:#f8fafc;outline:none;transition:border-color .15s,box-shadow .15s}
+.finput:focus,.fselect:focus,.ftextarea:focus{border-color:var(--prog);box-shadow:0 0 0 3px #dbeafe;background:#fff}
+.finput[readonly]{background:var(--bg);color:var(--muted);cursor:default}
+.ftextarea{resize:vertical;min-height:78px}
+.factions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
+.fbtn-c{padding:10px 20px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-size:13px;font-weight:600;color:var(--muted);transition:all .15s}
+.fbtn-c:hover{background:var(--bg);border-color:var(--border2)}
+.fbtn-s{padding:10px 24px;border:none;border-radius:8px;color:#fff;font-size:13px;font-weight:700;transition:opacity .15s}
+.fbtn-s:hover{opacity:.9}
+
+/* BUDGET INFO BOX */
+.binfo{grid-column:1/-1;background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.bi{display:flex;flex-direction:column;gap:3px}
+.bi-l{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.bi-v{font-size:14px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+
+/* BUDGET WARNING */
+.bwarn-box{grid-column:1/-1;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px}
+
+/* EMPTY */
+.empty{padding:48px;text-align:center;color:var(--muted)}
+.empty-ico{font-size:32px;margin-bottom:10px}
+
+/* ACCESS DENIED */
+.denied{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 24px;text-align:center;gap:10px}
+
+/* CHANGELOG */
+.cl-list{padding:16px 20px;display:flex;flex-direction:column;gap:0}
+.cl-item{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--border)}
+.cl-item:last-child{border-bottom:none}
+.cl-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.cl-body{flex:1}
+.cl-action{font-size:13px;color:var(--text);line-height:1.5}
+.cl-time{font-size:11px;color:var(--muted);margin-top:2px;font-family:'IBM Plex Mono',monospace}
+
+/* RESPONSIVE */
+@media(max-width:900px){.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.stats{grid-template-columns:1fr};.fgrid{grid-template-columns:1fr};.fcard{width:95vw;padding:24px}}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ LOGIN ══════════════════════ -->
+<div id="login">
+  <div class="lc">
+    <div class="lc-brand">Syria Operations · SYR</div>
+    <div class="lc-title">Procurement Tracker</div>
+    <div class="lc-sub">نظام متابعة المشتريات — سجّل دخولك لعرض قسمك فقط</div>
+
+    <div class="fg">
+      <label class="fl">القسم / الدور</label>
+      <select class="fi" id="role-sel" onchange="onRoleChange()">
+        <option value="">— اختر —</option>
+        <option value="admin">🔐  Admin — المدير العام</option>
+        <option value="prog">🔵  Programs — قسم البرامج</option>
+        <option value="proc">🟠  Procurement — قسم المشتريات</option>
+        <option value="log">🟢  Logistics — اللوجستيك</option>
+        <option value="fin">🟣  Finance — قسم المالية</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label class="fl">الاسم (للتجربة)</label>
+      <input class="fi" id="uname" placeholder="أدخل اسمك">
+    </div>
+    <div class="role-hint" id="rhint">اختر قسمك لمعرفة صلاحياتك</div>
+    <button class="lbtn" onclick="doLogin()">دخول →</button>
+
+    <div class="role-grid">
+      <div class="rg-item"><span class="rg-dot" style="background:#2563eb"></span>البرامج — يُنشئ الطلبات</div>
+      <div class="rg-item"><span class="rg-dot" style="background:#ea580c"></span>المشتريات — يُتابع العروض</div>
+      <div class="rg-item"><span class="rg-dot" style="background:#16a34a"></span>اللوجستيك — تواريخ التسليم</div>
+      <div class="rg-item"><span class="rg-dot" style="background:#7c3aed"></span>المالية — يُعالج الدفع</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ APP ══════════════════════ -->
+<div id="app">
+  <div class="topbar">
+    <div class="tb-left">
+      <div class="tb-logo">SYR Tracker <span>/ نظام المشتريات</span></div>
+      <div class="role-pill" id="rpill"></div>
+    </div>
+    <div class="tb-right">
+      <span class="tb-user" id="tuser"></span>
+      <button class="outbtn" onclick="doLogout()">خروج</button>
+    </div>
+  </div>
+  <div class="nav" id="nav"></div>
+  <div class="content" id="content"></div>
+</div>
+
+<!-- ══════════════════════ FORM OVERLAY ══════════════════════ -->
+<div class="overlay hidden" id="overlay" onclick="if(event.target===this)closeForm()">
+  <div class="fcard" id="fcard"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// MASTER DATA — يُدخَل مرة واحدة ويبقى ثابتاً
+// ═══════════════════════════════════════════════════════
+const MASTER = {
+  donors: {
+    '2714-DAM':    { name:'2714-DAM', start:'01 Apr 2026', end:'30 May 2026' },
+    'Hasene-2601': { name:'Hasene-2601', start:'01 Apr 2026', end:'28 Feb 2027' },
+    'IOM-26':      { name:'IOM-26', start:'—', end:'—' },
+    'GH-2612':     { name:'GH-2612', start:'01 Jan 2026', end:'31 Dec 2026' },
+  },
+  budgetLines: [
+    { donor:'2714-DAM',    code:'3.4',   desc:'Vehicle Rent & Driver and Fuel for border point',          total:3000,  spent:490  },
+    { donor:'2714-DAM',    code:'4.11',  desc:'Internet & Utilities (Including staff daily meals)',        total:4000,  spent:960  },
+    { donor:'2714-DAM',    code:'4.12',  desc:'Medical coordination with transportation',                 total:500,   spent:350  },
+    { donor:'Hasene-2601', code:'1.2.2', desc:'Running Costs for Soran PHCC',                             total:1500,  spent:145  },
+    { donor:'Hasene-2601', code:'1.2.3', desc:'Staff transportation and project management',              total:4600,  spent:0    },
+    { donor:'Hasene-2601', code:'1.2.4', desc:'Fuel for Generators and Electrical Subscription',          total:10000, spent:1317 },
+    { donor:'Hasene-2601', code:'1.2.5', desc:'Internet Subscription and phone Communication',             total:600,   spent:0    },
+    { donor:'Hasene-2601', code:'1.2.6', desc:'Cleaning and Sterilization Materials',                     total:700,   spent:420  },
+    { donor:'Hasene-2601', code:'1.2.7', desc:'Maintenance of Medical and non-medical equipment',         total:1200,  spent:976  },
+    { donor:'Hasene-2601', code:'1.2.8', desc:'Drinking and washing water',                               total:500,   spent:98   },
+    { donor:'IOM-26',      code:'B.1',   desc:'Vehicle Rent & Driver and Fuel',                           total:6000,  spent:4700 },
+    { donor:'IOM-26',      code:'B.2',   desc:'Medication & consumables & small medical equipment',       total:4000,  spent:4500 },
+    { donor:'IOM-26',      code:'B.3',   desc:'Staff meals, internet, utilities and other support costs', total:6000,  spent:4500 },
+    { donor:'IOM-26',      code:'B.4',   desc:'Medical coordination and supervision fees',                total:3000,  spent:2250 },
+    { donor:'GH-2612',     code:'B.1.1', desc:'Medical consumables and medicines for three clinics',      total:9000,  spent:0    },
+    { donor:'GH-2612',     code:'E.1.1', desc:'Vehicle running costs for three clinics',                  total:3500,  spent:246  },
+    { donor:'GH-2612',     code:'E.1.2', desc:'Transportation for staff between Al Bab and Jarablus',    total:1500,  spent:0    },
+  ],
+  procStatuses:['Collecting Quotations','CBA & PO Preparation','Pending for Delivery','Pending for Payment','Received','COMPLETED','CANCELLED'],
+  finStatuses:['تم تسليم الملف بانتظار دفع PTT','تم التنفيذ وبحاجة لدفع كاش','لم يتم التنفيذ بسبب عدم وجود كاش'],
+};
+
+// ═══════════════════════════════════════════════════════
+// MASTER DATA — SUPPLIERS (Procurement owns this)
+// ═══════════════════════════════════════════════════════
+let SUPPLIERS = [
+  { id:'S001', name:'Al-Amal Transport',      category:'Transport',    contact:'Ahmad Saleh',   phone:'+90 532 111 2233', location:'Azaz',     notes:'متخصص نقل حدودي — موثوق',            active:true  },
+  { id:'S002', name:'Gulf Fuel Co.',           category:'Fuel',         contact:'Khalid Omar',   phone:'+90 532 222 3344', location:'Sarmada',  notes:'توريد وقود شهري — أسعار تنافسية',    active:true  },
+  { id:'S003', name:'MedSupply Syria',         category:'Medical',      contact:'Rania Hassan',  phone:'+90 533 333 4455', location:'Ghandura', notes:'مستلزمات طبية — يلزم 7 أيام مهلة',   active:true  },
+  { id:'S004', name:'Local Supplies LLC',      category:'General',      contact:'Tariq Nasser',  phone:'+90 534 444 5566', location:'Azaz',     notes:'مواد تنظيف وقرطاسية',                 active:true  },
+  { id:'S005', name:'Al Baraka Trading',       category:'General',      contact:'Yusuf Khalil',  phone:'+90 535 555 6677', location:'Albab',    notes:'تجارة عامة — دفع آجل متاح',          active:true  },
+  { id:'S006', name:'SyrNet Telecom',          category:'Telecom',      contact:'Lina Diab',     phone:'+90 536 666 7788', location:'Azaz',     notes:'اشتراكات إنترنت وخطوط هاتف',         active:true  },
+  { id:'S007', name:'Aleppo Medical Center',   category:'Medical',      contact:'Dr. Sami Farid',phone:'+90 537 777 8899', location:'Albab',    notes:'أجهزة ومعدات طبية متخصصة',           active:false },
+];
+
+const SUP_CATEGORIES = ['Transport','Fuel','Medical','General','Telecom','Construction','Food','IT','Other'];
+
+// ═══════════════════════════════════════════════════════
+// MASTER DATA — PROJECT LOCATIONS (Programs owns this)
+// ═══════════════════════════════════════════════════════
+let LOCATIONS = [
+  { id:'L001', area:'Azaz',     name:'Azaz PHC',                type:'Primary Health Care',   governorate:'Aleppo',  coordinates:'36.5842, 37.0508', capacity:'500 patients/day', donor:'2714-DAM',    notes:'نقطة الرعاية الأساسية في عزاز',           active:true  },
+  { id:'L002', area:'Sarmada',  name:'Soran PHCC',              type:'Primary Health Care',   governorate:'Idlib',   coordinates:'36.1234, 36.7234', capacity:'200 patients/day', donor:'Hasene-2601', notes:'مركز الرعاية الصحية في سوران',             active:true  },
+  { id:'L003', area:'Ghandura', name:'Jarablus Camp Clinic',    type:'Camp Clinic',           governorate:'Aleppo',  coordinates:'38.0123, 37.9876', capacity:'150 patients/day', donor:'GH-2612',     notes:'عيادة مخيم جرابلس — 3 عيادات',            active:true  },
+  { id:'L004', area:'Azaz',     name:'IOM Field Office',        type:'Field Office',          governorate:'Aleppo',  coordinates:'36.5900, 37.0600', capacity:'—',                donor:'IOM-26',      notes:'مكتب ميداني للتنسيق اللوجستي',             active:true  },
+  { id:'L005', area:'Albab',    name:'Al Bab Clinic',           type:'Primary Health Care',   governorate:'Aleppo',  coordinates:'37.5200, 37.4400', capacity:'300 patients/day', donor:'GH-2612',     notes:'عيادة الباب — خدمات الرعاية الأولية',      active:true  },
+  { id:'L006', area:'Afrin',    name:'Afrin Support Center',    type:'Distribution Center',   governorate:'Aleppo',  coordinates:'36.5100, 36.8700', capacity:'—',                donor:'',            notes:'مركز توزيع مساعدات — تحت التشغيل',         active:false },
+];
+
+const LOC_TYPES     = ['Primary Health Care','Camp Clinic','Field Office','Distribution Center','Warehouse','School','Other'];
+const LOC_AREAS     = ['Azaz','Ghandura','Sarmada','Albab','Afrin','Damascus','Idlib','Other'];
+const LOC_GOVS      = ['Aleppo','Idlib','Damascus','Homs','Hama','Latakia','Other'];
+
+// ═══════════════════════════════════════════════════════
+// ROLES
+// ═══════════════════════════════════════════════════════
+const ROLES = {
+  admin:{ label:'Admin', full:'Admin — المدير العام',   color:'#0f172a', bg:'#f1f5f9', hint:'صلاحية كاملة — عرض وتعديل جميع الأقسام + Dashboard + الميزانية + سجل التغييرات' },
+  prog: { label:'Programs',  full:'قسم البرامج',       color:'#1e40af', bg:'#dbeafe', hint:'إنشاء طلبات شراء جديدة — رؤية بيانات الميزانية المتاحة — متابعة حالة طلباتك' },
+  proc: { label:'Procurement',full:'قسم المشتريات',    color:'#9a3412', bg:'#ffedd5', hint:'إدخال بيانات الموردين والعروض — تحديث حالة المشتريات — رؤية الطلبات الواردة من البرامج' },
+  log:  { label:'Logistics', full:'قسم اللوجستيك',     color:'#14532d', bg:'#dcfce7', hint:'إدخال تواريخ التسليم المتفق عليها والفعلية — رؤية الطلبات في Stage 2+' },
+  fin:  { label:'Finance',   full:'قسم المالية',        color:'#4c1d95', bg:'#ede9fe', hint:'معالجة الملفات المالية وتواريخ الدفع — تحديث الأرصدة — رؤية الطلبات في Stage 4+' },
+};
+
+// ═══════════════════════════════════════════════════════
+// LIVE DATA
+// ═══════════════════════════════════════════════════════
+let prs = [
+  { id:'SYR-0426-001', date:'01 Apr 2026', donor:'2714-DAM',    code:'3.4',   area:'Azaz',     center:'Azaz PHC',              requestor:'Ahmad Hassan', desc:'Vehicle rental for border crossing supply run — April batch', estCost:800,  reqDelivery:'15 Apr 2026', prReceived:'05 Apr 2026', cbaPO:'08 Apr 2026', cbaOK:'10 Apr 2026', supplier:'Al-Amal Transport', costUSD:760,  person:'Sara Ahmed',    procSt:'Received',              finSt:'تم تسليم الملف بانتظار دفع PTT', agreedDel:'12 Apr 2026', actualDel:'14 Apr 2026', finFileDate:'16 Apr 2026', finRec:'20 Apr 2026', payDate:'28 Apr 2026', stage:6 },
+  { id:'SYR-0426-002', date:'03 Apr 2026', donor:'Hasene-2601', code:'1.2.4', area:'Sarmada',   center:'Soran PHCC',            requestor:'Lina Khalil',  desc:'Fuel purchase for generators — monthly supply May',          estCost:2200, reqDelivery:'20 Apr 2026', prReceived:'06 Apr 2026', cbaPO:'12 Apr 2026', cbaOK:'14 Apr 2026', supplier:'Gulf Fuel Co.',    costUSD:2100, person:'Mahmoud Nasser',procSt:'Pending for Delivery',  finSt:'', agreedDel:'22 Apr 2026', actualDel:'', finFileDate:'', finRec:'', payDate:'', stage:3 },
+  { id:'SYR-0426-003', date:'07 Apr 2026', donor:'GH-2612',     code:'B.1.1', area:'Ghandura',  center:'Jarablus Camp Clinic',  requestor:'Rania Musa',   desc:'Medical consumables Q2 — bandages, syringes, gloves',        estCost:3500, reqDelivery:'30 Apr 2026', prReceived:'10 Apr 2026', cbaPO:'',            cbaOK:'',            supplier:'',                 costUSD:0,    person:'Tariq Sayed',   procSt:'CBA & PO Preparation',  finSt:'', agreedDel:'', actualDel:'', finFileDate:'', finRec:'', payDate:'', stage:2 },
+  { id:'SYR-0426-004', date:'10 Apr 2026', donor:'IOM-26',      code:'B.3',   area:'Azaz',     center:'IOM Field Office',       requestor:'Hana Diab',    desc:'Monthly staff meals and utilities — May 2026',               estCost:1800, reqDelivery:'25 Apr 2026', prReceived:'', cbaPO:'', cbaOK:'', supplier:'', costUSD:0, person:'', procSt:'', finSt:'', agreedDel:'', actualDel:'', finFileDate:'', finRec:'', payDate:'', stage:1 },
+  { id:'SYR-0426-005', date:'12 Apr 2026', donor:'Hasene-2601', code:'1.2.2', area:'Sarmada',   center:'Soran PHCC',            requestor:'Omar Fadel',   desc:'Running costs — cleaning, water, admin supplies April',      estCost:950,  reqDelivery:'10 Apr 2026', prReceived:'13 Apr 2026', cbaPO:'15 Apr 2026', cbaOK:'16 Apr 2026', supplier:'Local Supplies LLC',costUSD:920,  person:'Sara Ahmed',    procSt:'Received',              finSt:'تم التنفيذ وبحاجة لدفع كاش', agreedDel:'18 Apr 2026', actualDel:'19 Apr 2026', finFileDate:'21 Apr 2026', finRec:'', payDate:'', stage:5 },
+  { id:'SYR-0426-006', date:'20 Apr 2026', donor:'2714-DAM',    code:'4.11',  area:'Azaz',     center:'Azaz PHC',               requestor:'Ahmad Hassan', desc:'Internet subscription renewal and phone top-ups for field team',estCost:600, reqDelivery:'05 May 2026', prReceived:'', cbaPO:'', cbaOK:'', supplier:'', costUSD:0, person:'', procSt:'', finSt:'', agreedDel:'', actualDel:'', finFileDate:'', finRec:'', payDate:'', stage:1 },
+];
+
+let changelog = [
+  { who:'Sara Ahmed',    role:'proc', color:'#ea580c', msg:'أتمّت دفع الطلب <strong>SYR-0426-001</strong> — تحديث Stage إلى 6 ✅', time:'اليوم 14:32' },
+  { who:'Ahmad Hassan',  role:'prog', color:'#2563eb', msg:'أضاف طلباً جديداً <strong>SYR-0426-006</strong> — مانح 2714-DAM / بند 4.11', time:'اليوم 11:05' },
+  { who:'Mahmoud Nasser',role:'proc', color:'#ea580c', msg:'حدّث حالة <strong>SYR-0426-002</strong> إلى "Pending for Delivery"', time:'أمس 16:44' },
+  { who:'Hana Diab',     role:'prog', color:'#2563eb', msg:'أضافت طلب <strong>SYR-0426-004</strong> من IOM-26 / بند B.3', time:'أمس 10:20' },
+  { who:'Rania Musa',    role:'prog', color:'#2563eb', msg:'أنشأت <strong>SYR-0426-003</strong> — مستلزمات طبية GH-2612', time:'28 Apr 16:00' },
+];
+
+// ═══════════════════════════════════════════════════════
+// BUDGET HELPERS
+// ═══════════════════════════════════════════════════════
+function getLine(donor, code){ return MASTER.budgetLines.find(l=>l.donor===donor && l.code===code) }
+
+function getCommitted(donor, code){
+  // طلبات موجودة في النظام لكن لم تُدفع بعد
+  return prs.filter(p=>p.donor===donor && p.code===code && p.stage<6 && p.costUSD>0)
+             .reduce((s,p)=>s+p.costUSD, 0);
+}
+
+function getBudgetStatus(donor, code){
+  const line = getLine(donor, code);
+  if(!line) return null;
+  const committed = getCommitted(donor, code);
+  const available = line.total - line.spent - committed;
+  return { total:line.total, spent:line.spent, committed, available };
+}
+
+function getDonorSummary(donor){
+  const lines = MASTER.budgetLines.filter(l=>l.donor===donor);
+  let total=0, spent=0, committed=0;
+  lines.forEach(l=>{ total+=l.total; spent+=l.spent; committed+=getCommitted(donor,l.code); });
+  return { total, spent, committed, available:total-spent-committed };
+}
+
+// ═══════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════
+let CUR = { role:null, name:'' };
+const STAGE_LABELS = ['','🔵 Programs','📋 Procurement','🚚 Logistics','📤 Prep Finance','💜 At Finance','✅ Completed'];
+
+function onRoleChange(){
+  const r = document.getElementById('role-sel').value;
+  document.getElementById('rhint').textContent = r&&ROLES[r] ? ROLES[r].hint : 'اختر قسمك لمعرفة صلاحياتك';
+}
+
+function doLogin(){
+  const r = document.getElementById('role-sel').value;
+  const n = document.getElementById('uname').value.trim();
+  if(!r){ alert('يرجى اختيار القسم'); return; }
+  if(!n){ alert('يرجى إدخال اسمك'); return; }
+  CUR.role = r; CUR.name = n;
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const role = ROLES[r];
+  document.getElementById('rpill').textContent = role.label;
+  document.getElementById('rpill').style.cssText = `background:${role.bg};color:${role.color};padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700`;
+  document.getElementById('tuser').textContent = n;
+  buildNav();
+}
+
+function doLogout(){
+  CUR={role:null,name:''};
+  document.getElementById('login').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════
+const ALL_TABS = [
+  {id:'dash',      label:'📊 Dashboard'},
+  {id:'budget',    label:'💰 الميزانية'},
+  {id:'prog',      label:'🔵 Programs'},
+  {id:'prog-data', label:'📍 بيانات المشاريع'},
+  {id:'proc',      label:'🟠 Procurement'},
+  {id:'proc-data', label:'🏭 بيانات الموردين'},
+  {id:'log',       label:'🟢 Logistics'},
+  {id:'fin',       label:'🟣 Finance'},
+  {id:'log-tab',   label:'📋 سجل التغييرات'},
+];
+const ROLE_TABS = {
+  admin:['dash','budget','prog','prog-data','proc','proc-data','log','fin','log-tab'],
+  prog: ['dash','budget','prog','prog-data','log-tab'],
+  proc: ['dash','proc','proc-data','log-tab'],
+  log:  ['dash','log','log-tab'],
+  fin:  ['dash','budget','fin','log-tab'],
+};
+
+function buildNav(){
+  const allowed = ROLE_TABS[CUR.role]||[];
+  const tabs = ALL_TABS.filter(t=>allowed.includes(t.id));
+  document.getElementById('nav').innerHTML = tabs.map((t,i)=>
+    `<button class="nt${i===0?' on':''}" data-id="${t.id}" onclick="switchTab('${t.id}',this)">${t.label}</button>`
+  ).join('');
+  renderTab(tabs[0].id);
+}
+
+function switchTab(id, el){
+  document.querySelectorAll('.nt').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  renderTab(id);
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER TABS
+// ═══════════════════════════════════════════════════════
+function renderTab(id){
+  const el = document.getElementById('content');
+  if(id==='dash')       el.innerHTML = renderDash();
+  else if(id==='budget')    el.innerHTML = renderBudget();
+  else if(id==='prog')      el.innerHTML = renderProg();
+  else if(id==='prog-data') el.innerHTML = renderProgData();
+  else if(id==='proc')      el.innerHTML = renderProc();
+  else if(id==='proc-data') el.innerHTML = renderProcData();
+  else if(id==='log')       el.innerHTML = renderLog();
+  else if(id==='fin')       el.innerHTML = renderFin();
+  else if(id==='log-tab')   el.innerHTML = renderLog2();
+}
+
+// ──────────────── DASHBOARD ────────────────
+function renderDash(){
+  const total = prs.length;
+  const done  = prs.filter(p=>p.stage===6).length;
+  const inprog= prs.filter(p=>p.stage>0&&p.stage<6).length;
+  const late  = prs.filter(p=>p.stage<6&&isOverdue(p.reqDelivery)).length;
+  const sc=[0,0,0,0,0,0,0]; prs.forEach(p=>sc[p.stage]=(sc[p.stage]||0)+1);
+  const overdues = prs.filter(p=>p.stage<6&&isOverdue(p.reqDelivery));
+
+  return `
+  <div class="stats">
+    <div class="stat"><div class="stat-lbl">إجمالي الطلبات</div><div class="stat-val" style="color:var(--prog)">${total}</div><div class="stat-sub">منذ بداية الفترة</div></div>
+    <div class="stat"><div class="stat-lbl">مكتملة ✅</div><div class="stat-val" style="color:var(--success)">${done}</div><div class="stat-sub">${pct(done,total)}% من الإجمالي</div></div>
+    <div class="stat"><div class="stat-lbl">جارية</div><div class="stat-val" style="color:var(--proc)">${inprog}</div><div class="stat-sub">في مراحل مختلفة</div></div>
+    <div class="stat"><div class="stat-lbl">⚠️ متأخرة</div><div class="stat-val" style="color:var(--danger)">${late}</div><div class="stat-sub">تجاوزت تاريخ التسليم</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+    <div class="card">
+      <div class="ch"><div class="ct">📈 مراحل الطلبات</div></div>
+      <div class="pipe">
+        ${[1,2,3,4,5,6].map(s=>{
+          const clr=['','#2563eb','#ea580c','#16a34a','#8b5cf6','#7c3aed','#059669'][s];
+          const p2=total?Math.round((sc[s]||0)/total*100):0;
+          return `<div class="pr">
+            <div class="pl" style="color:${clr}">${STAGE_LABELS[s]}</div>
+            <div class="pb"><div class="pf" style="width:${p2}%;background:${clr}"></div></div>
+            <div class="pn">${sc[s]||0}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">⚠️ طلبات متأخرة</div><span class="badge bover">${overdues.length}</span></div>
+      ${overdues.length?`<div class="ov-list">${overdues.map(p=>`
+        <div class="ov-item">
+          <div>
+            <div class="ov-id">${p.id}</div>
+            <div class="ov-desc">${p.desc.substring(0,50)}…</div>
+            <div class="ov-meta">${STAGE_LABELS[p.stage]||''} · التسليم: ${p.reqDelivery}</div>
+          </div>
+          <div class="ov-days">+${daysDiff(p.reqDelivery)} يوم</div>
+        </div>`).join('')}</div>`
+      :`<div class="empty"><div class="empty-ico">✅</div><p>لا توجد طلبات متأخرة</p></div>`}
+    </div>
+  </div>
+  <div class="card">
+    <div class="ch"><div class="ct">📋 جميع الطلبات</div><span class="badge b1">${prs.length}</span></div>
+    <div class="tw">${prTable(prs, false)}</div>
+  </div>`;
+}
+
+// ──────────────── BUDGET ────────────────
+function renderBudget(){
+  const allowed = ['admin','prog','fin'];
+  if(!allowed.includes(CUR.role)) return denied();
+  const canEdit = CUR.role==='admin';
+
+  const donorKeys = Object.keys(MASTER.donors);
+  const allTotal  = MASTER.budgetLines.reduce((s,l)=>s+l.total,0);
+  const allSpent  = MASTER.budgetLines.reduce((s,l)=>s+l.spent,0);
+  const allCommit = MASTER.budgetLines.reduce((s,l)=>s+getCommitted(l.donor,l.code),0);
+  const allAvail  = allTotal-allSpent-allCommit;
+
+  const sBtnStyle = `font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted);white-space:nowrap`;
+
+  return `
+  <div class="stats">
+    <div class="stat"><div class="stat-lbl">إجمالي الميزانيات</div><div class="stat-val" style="color:var(--prog)">$${fmt(allTotal)}</div><div class="stat-sub">جميع المانحين</div></div>
+    <div class="stat"><div class="stat-lbl">المُنفَق فعلياً</div><div class="stat-val" style="color:var(--danger)">$${fmt(allSpent)}</div><div class="stat-sub">${pct(allSpent,allTotal)}% من الميزانية</div></div>
+    <div class="stat"><div class="stat-lbl">المُحجوز (Committed)</div><div class="stat-val" style="color:var(--warning)">$${fmt(allCommit)}</div><div class="stat-sub">طلبات لم تُدفع بعد</div></div>
+    <div class="stat"><div class="stat-lbl">المتاح الفعلي</div><div class="stat-val" style="color:var(--success)">$${fmt(allAvail)}</div><div class="stat-sub">Budget − Spent − Committed</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="ch">
+      <div class="ct">💡 كيف تُحسب الأرقام؟</div>
+      ${canEdit?`<button onclick="openNewDonor()" style="padding:8px 18px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">+ مانح جديد</button>`:''}
+    </div>
+    <div style="padding:14px 20px;font-size:13px;color:var(--muted);line-height:1.8;display:flex;gap:24px;flex-wrap:wrap">
+      <span><span style="display:inline-block;width:12px;height:12px;background:#ef4444;border-radius:3px;margin-left:6px"></span><strong style="color:var(--text)">Spent</strong> — ما صُرف فعلاً ووصلت فاتورته للمالية</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#f59e0b;border-radius:3px;margin-left:6px"></span><strong style="color:var(--text)">Committed</strong> — طلبات موجودة في النظام لم تُدفع بعد</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#22c55e;border-radius:3px;margin-left:6px"></span><strong style="color:var(--text)">Available</strong> = Total − Spent − Committed</span>
+    </div>
+  </div>
+
+  ${donorKeys.map(donor=>{
+    const d   = MASTER.donors[donor];
+    const sum = getDonorSummary(donor);
+    const lines = MASTER.budgetLines.filter(l=>l.donor===donor);
+    return `
+    <div class="card">
+      <div class="ch">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="ct">${donor}</div>
+          <span style="font-size:12px;color:var(--muted)">${d.start} → ${d.end}</span>
+          ${canEdit?`<button onclick="openEditDonor('${donor}')" style="${sBtnStyle}">تعديل المانح</button>`:''}
+        </div>
+        <div style="display:flex;gap:14px;font-size:12px;align-items:center;flex-wrap:wrap">
+          <span>إجمالي: <strong>$${fmt(sum.total)}</strong></span>
+          <span style="color:var(--danger)">صُرف: <strong>$${fmt(sum.spent)}</strong></span>
+          <span style="color:var(--warning)">محجوز: <strong>$${fmt(sum.committed)}</strong></span>
+          <span style="color:var(--success)">متاح: <strong>$${fmt(sum.available)}</strong></span>
+          ${canEdit?`<button onclick="openNewLine('${donor}')" style="padding:5px 12px;background:var(--prog);color:#fff;border:none;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer">+ بند جديد</button>`:''}
+        </div>
+      </div>
+      <div class="bud-list">
+        ${lines.map(l=>{
+          const committed = getCommitted(l.donor,l.code);
+          const available = l.total - l.spent - committed;
+          const sp  = pct(l.spent, l.total);
+          const co  = pct(committed, l.total);
+          const over = available < 0;
+          return `
+          <div class="bud-item">
+            <div class="bud-head">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--prog);white-space:nowrap">${l.code}</span>
+                <span class="bud-name">${l.desc.substring(0,52)}${l.desc.length>52?'…':''}</span>
+                ${over?'<span class="badge bover" style="font-size:10px">تجاوز</span>':''}
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;flex-shrink:0">
+                <div class="bud-nums">
+                  <span>Total: <strong>$${fmt(l.total)}</strong></span>
+                  <span style="color:var(--danger)">Spent: <strong>$${fmt(l.spent)}</strong></span>
+                  <span style="color:var(--warning)">Committed: <strong>$${fmt(committed)}</strong></span>
+                  <span style="color:${over?'var(--danger)':'var(--success)'}">Available: <strong>$${fmt(available)}</strong></span>
+                </div>
+                ${canEdit?`<button onclick="openEditLine('${l.donor}','${l.code}')" style="${sBtnStyle}">تعديل</button>`:''}
+              </div>
+            </div>
+            <div class="bud-track">
+              <div class="bud-spent"  style="width:${sp}%"></div>
+              <div class="bud-commit" style="width:${co}%"></div>
+              <div class="bud-avail"></div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('')}`;
+}
+
+// ──────────────── DONOR FORMS ────────────────
+function openNewDonor(){
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle">➕ مانح جديد</div>
+    <div class="fgrid">
+      <div class="fg2"><label class="flabel">كود المانح / Grant Code</label>
+        <input class="finput" id="nd-id" placeholder="مثال: UNHCR-2601"></div>
+      <div><label class="flabel">تاريخ البداية</label>
+        <input class="finput" id="nd-start" type="date"></div>
+      <div><label class="flabel">تاريخ النهاية</label>
+        <input class="finput" id="nd-end" type="date"></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:#0f172a" onclick="saveNewDonor()">حفظ المانح →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveNewDonor(){
+  const id = document.getElementById('nd-id').value.trim();
+  if(!id){ alert('يرجى إدخال كود المانح'); return; }
+  if(MASTER.donors[id]){ alert('هذا الكود موجود مسبقاً'); return; }
+  MASTER.donors[id] = {
+    name: id,
+    start: formatDateStr(document.getElementById('nd-start').value),
+    end:   formatDateStr(document.getElementById('nd-end').value),
+  };
+  changelog.unshift({who:CUR.name,role:CUR.role,color:'#0f172a',msg:`أضاف مانحاً جديداً <strong>${id}</strong>`,time:'الآن'});
+  closeForm(); renderTab('budget');
+}
+
+function openEditDonor(donor){
+  const d = MASTER.donors[donor];
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle">✏️ تعديل المانح — <span style="font-weight:400;font-size:14px;color:var(--muted)">${donor}</span></div>
+    <div class="fgrid">
+      <div><label class="flabel">تاريخ البداية</label>
+        <input class="finput" id="ed-start" type="date" value="${toDateInput(d.start)}"></div>
+      <div><label class="flabel">تاريخ النهاية</label>
+        <input class="finput" id="ed-end" type="date" value="${toDateInput(d.end)}"></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:#0f172a" onclick="saveEditDonor('${donor}')">حفظ →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveEditDonor(donor){
+  MASTER.donors[donor].start = formatDateStr(document.getElementById('ed-start').value);
+  MASTER.donors[donor].end   = formatDateStr(document.getElementById('ed-end').value);
+  changelog.unshift({who:CUR.name,role:CUR.role,color:'#0f172a',msg:`عدّل تواريخ المانح <strong>${donor}</strong>`,time:'الآن'});
+  closeForm(); renderTab('budget');
+}
+
+// ──────────────── BUDGET LINE FORMS ────────────────
+function openNewLine(donor){
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--prog)">➕ بند ميزانية جديد — <span style="font-weight:400;font-size:14px;color:var(--muted)">${donor}</span></div>
+    <div class="fgrid">
+      <div><label class="flabel">كود البند</label>
+        <input class="finput" id="nl2-code" placeholder="مثال: 1.2.9"></div>
+      <div><label class="flabel">الميزانية الإجمالية $</label>
+        <input class="finput" id="nl2-total" type="number" placeholder="0"></div>
+      <div><label class="flabel">المُنفَق حتى الآن $</label>
+        <input class="finput" id="nl2-spent" type="number" placeholder="0" value="0"></div>
+      <div class="fg2"><label class="flabel">وصف البند</label>
+        <input class="finput" id="nl2-desc" placeholder="وصف تفصيلي للبند"></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--prog)" onclick="saveNewLine('${donor}')">حفظ البند →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveNewLine(donor){
+  const code  = document.getElementById('nl2-code').value.trim();
+  const total = parseFloat(document.getElementById('nl2-total').value)||0;
+  const desc  = document.getElementById('nl2-desc').value.trim();
+  if(!code){ alert('يرجى إدخال كود البند'); return; }
+  if(!total){ alert('يرجى إدخال الميزانية الإجمالية'); return; }
+  if(!desc){ alert('يرجى إدخال وصف البند'); return; }
+  if(MASTER.budgetLines.find(l=>l.donor===donor&&l.code===code)){ alert('هذا الكود موجود مسبقاً لهذا المانح'); return; }
+  MASTER.budgetLines.push({
+    donor, code, desc,
+    total, spent: parseFloat(document.getElementById('nl2-spent').value)||0
+  });
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,
+    msg:`أضاف بنداً جديداً <strong>${code}</strong> للمانح ${donor} — $${fmt(total)}`,time:'الآن'});
+  closeForm(); renderTab('budget');
+}
+
+function openEditLine(donor, code){
+  const l = getLine(donor, code);
+  if(!l) return;
+  const committed = getCommitted(donor, code);
+  const available = l.total - l.spent - committed;
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--prog)">✏️ تعديل البند — <span style="font-weight:400;font-size:14px;color:var(--muted)">${donor} / ${code}</span></div>
+    <div style="margin-bottom:20px;padding:14px 16px;background:#f8fafc;border:1px solid var(--border);border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:13px">
+      <div><div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Committed (محجوز)</div><div style="font-weight:700;color:var(--warning);font-family:'IBM Plex Mono',monospace">$${fmt(committed)}</div><div style="font-size:11px;color:var(--muted)">من طلبات لم تُدفع</div></div>
+      <div><div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Available (متاح)</div><div style="font-weight:700;color:${available<0?'var(--danger)':'var(--success)'};font-family:'IBM Plex Mono',monospace">$${fmt(available)}</div><div style="font-size:11px;color:var(--muted)">يتحدث تلقائياً</div></div>
+      <div><div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">الطلبات المرتبطة</div><div style="font-weight:700;font-family:'IBM Plex Mono',monospace">${prs.filter(p=>p.donor===donor&&p.code===code).length}</div><div style="font-size:11px;color:var(--muted)">في هذا البند</div></div>
+    </div>
+    <div class="fgrid">
+      <div><label class="flabel">كود البند</label>
+        <input class="finput" value="${code}" readonly style="background:var(--bg);color:var(--muted)"></div>
+      <div><label class="flabel">الميزانية الإجمالية $</label>
+        <input class="finput" id="el2-total" type="number" value="${l.total}"></div>
+      <div><label class="flabel">المُنفَق فعلياً $ <span style="font-size:10px;color:var(--muted)">(يتحدث عند دفع الطلبات)</span></label>
+        <input class="finput" id="el2-spent" type="number" value="${l.spent}"></div>
+      <div class="fg2"><label class="flabel">وصف البند</label>
+        <input class="finput" id="el2-desc" value="${l.desc}"></div>
+    </div>
+    <div style="margin-top:16px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e;font-weight:500">
+      💡 تعديل Spent يدوياً للتصحيح فقط — الأفضل أن يتحدث تلقائياً عبر المالية عند إتمام الدفع
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--prog)" onclick="saveEditLine('${donor}','${code}')">حفظ →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveEditLine(donor, code){
+  const l = getLine(donor, code);
+  if(!l) return;
+  const oldTotal = l.total, oldSpent = l.spent;
+  l.total = parseFloat(document.getElementById('el2-total').value)||0;
+  l.spent = parseFloat(document.getElementById('el2-spent').value)||0;
+  l.desc  = document.getElementById('el2-desc').value;
+  const changes = [];
+  if(oldTotal!==l.total) changes.push(`Total: $${fmt(oldTotal)} → $${fmt(l.total)}`);
+  if(oldSpent!==l.spent) changes.push(`Spent: $${fmt(oldSpent)} → $${fmt(l.spent)}`);
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,
+    msg:`عدّل البند <strong>${code}</strong> (${donor})${changes.length?' — '+changes.join(' · '):''}`,time:'الآن'});
+  closeForm(); renderTab('budget');
+}
+
+// ──────────────── PROGRAMS ────────────────
+function renderProg(){
+  const canEdit = CUR.role==='admin'||CUR.role==='prog';
+  return `
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--prog)">🔵 Programs — قسم البرامج</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="badge b1">${prs.length} طلب</span>
+        ${canEdit?`<button onclick="openNewPR()" style="padding:8px 18px;background:var(--prog);color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;transition:opacity .15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">+ طلب جديد</button>`:''}
+      </div>
+    </div>
+    ${canEdit?`<div style="padding:10px 20px;background:#eff6ff;border-bottom:1px solid #bfdbfe;font-size:12px;color:#1d4ed8;font-weight:500">
+      ✏️ أنت في وضع التعديل — الأعمدة المتاحة لقسمك محددة — اضغط "تعديل" لأي طلب
+    </div>`:''}
+    <div class="tw">${prTable(prs, canEdit, 'prog')}</div>
+  </div>`;
+}
+
+// ──────────────── PROCUREMENT ────────────────
+function renderProc(){
+  const canEdit = CUR.role==='admin'||CUR.role==='proc';
+  const visible = prs.filter(p=>p.stage>=1);
+  return `
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--proc)">🟠 Procurement — قسم المشتريات</div>
+      <span class="badge b2">${visible.length} طلب</span>
+    </div>
+    ${canEdit?`<div style="padding:10px 20px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:12px;color:#9a3412;font-weight:500">
+      ✏️ أدخل بيانات الموردين والعروض — اضغط "تعديل" لتحديث أي طلب
+    </div>`:''}
+    <div class="tw">${prTable(visible, canEdit, 'proc')}</div>
+  </div>`;
+}
+
+// ──────────────── LOGISTICS ────────────────
+function renderLog(){
+  const canEdit = CUR.role==='admin'||CUR.role==='log';
+  const visible = prs.filter(p=>p.stage>=2);
+  return `
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--log)">🟢 Logistics — اللوجستيك</div>
+      <span class="badge b3">${visible.length} طلب</span>
+    </div>
+    ${canEdit?`<div style="padding:10px 20px;background:#f0fdf4;border-bottom:1px solid #bbf7d0;font-size:12px;color:#14532d;font-weight:500">
+      ✏️ أدخل تواريخ التسليم — تظهر فقط الطلبات التي وصلت Stage 2+
+    </div>`:''}
+    <div class="tw">${prTable(visible, canEdit, 'log')}</div>
+  </div>`;
+}
+
+// ──────────────── FINANCE ────────────────
+function renderFin(){
+  const canEdit = CUR.role==='admin'||CUR.role==='fin';
+  const visible = prs.filter(p=>p.stage>=4);
+  return `
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--fin)">🟣 Finance — قسم المالية</div>
+      <span class="badge b4">${visible.length} طلب</span>
+    </div>
+    ${canEdit?`<div style="padding:10px 20px;background:#f5f3ff;border-bottom:1px solid #ddd6fe;font-size:12px;color:#4c1d95;font-weight:500">
+      ✏️ أدخل بيانات الملف المالي والدفع — تحديث Spent يؤثر على الميزانية تلقائياً
+    </div>`:''}
+    <div class="tw">${prTable(visible, canEdit, 'fin')}</div>
+  </div>`;
+}
+
+// ──────────────── CHANGELOG ────────────────
+function renderLog2(){
+  return `
+  <div class="card">
+    <div class="ch"><div class="ct">📋 سجل التغييرات</div><span class="badge" style="background:#f1f5f9;color:var(--muted)">${changelog.length}</span></div>
+    <div class="cl-list">
+      ${changelog.map(c=>`
+        <div class="cl-item">
+          <div class="cl-av" style="background:${c.color}">${c.who.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+          <div class="cl-body">
+            <div class="cl-action"><strong>${c.who}</strong> — ${c.msg}</div>
+            <div class="cl-time">${c.time}</div>
+          </div>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// TABLE RENDERER
+// ═══════════════════════════════════════════════════════
+function prTable(data, canEdit, section){
+  if(!data.length) return `<div class="empty"><div class="empty-ico">📭</div><p>لا توجد طلبات</p></div>`;
+  const cols = ['رقم الطلب','التاريخ','المانح','كود البند','الوصف','المنطقة','المورد','التكلفة $','تاريخ التسليم','Stage','الحالة',''];
+  const rows = data.map(p=>{
+    const over = p.stage<6 && isOverdue(p.reqDelivery);
+    const budOK = p.estCost && (() => { const s=getBudgetStatus(p.donor,p.code); return s?s.available>=p.estCost:true; })();
+    const editBtn = canEdit ? `<button onclick="openEdit('${p.id}','${section}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted);white-space:nowrap;transition:all .15s" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background='#fff'">تعديل</button>` : '';
+    return `<tr>
+      <td class="tm" style="color:var(--prog);font-weight:700">${p.id}</td>
+      <td>${p.date||'—'}</td>
+      <td><span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:#f1f5f9;color:var(--muted)">${p.donor}</span></td>
+      <td class="tm">${p.code}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.desc}">${p.desc}</td>
+      <td class="tc">${p.area||'—'}</td>
+      <td>${p.supplier||'—'}</td>
+      <td class="tm tc">${p.costUSD?'$'+p.costUSD.toLocaleString():'—'}</td>
+      <td class="tc" style="color:${over?'var(--danger)':'inherit'};font-weight:${over?700:400}">${p.reqDelivery||'—'}</td>
+      <td class="tc"><span style="font-family:'IBM Plex Mono';font-weight:700;font-size:15px;color:var(--prog)">${p.stage}</span></td>
+      <td><span class="badge b${p.stage}">${STAGE_LABELS[p.stage]||'—'}</span></td>
+      <td>${editBtn}</td>
+    </tr>`;
+  }).join('');
+  return `<table><thead><tr>${cols.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ──────────────── PROG DATA — بيانات المشاريع ────────────────
+function renderProgData(){
+  const canEdit = CUR.role==='admin'||CUR.role==='prog';
+  const active   = LOCATIONS.filter(l=>l.active).length;
+
+  const rows = LOCATIONS.map(loc=>`
+    <tr style="${!loc.active?'opacity:.5':''}">
+      <td class="tm" style="color:var(--prog);font-weight:700">${loc.id}</td>
+      <td><strong>${loc.name}</strong></td>
+      <td><span class="badge b1" style="font-size:10px">${loc.area}</span></td>
+      <td style="font-size:12px">${loc.type}</td>
+      <td style="font-size:12px;color:var(--muted)">${loc.governorate}</td>
+      <td style="font-size:12px">${loc.capacity}</td>
+      <td><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#f1f5f9;color:var(--muted)">${loc.donor||'—'}</span></td>
+      <td style="font-size:12px;color:var(--muted);max-width:180px">${loc.notes}</td>
+      <td><span class="badge ${loc.active?'bok':'bover'}" style="font-size:10px">${loc.active?'نشط':'موقف'}</span></td>
+      <td>${canEdit?`<button onclick="openEditLoc('${loc.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted)">تعديل</button>`:''}
+          ${canEdit?`<button onclick="toggleLoc('${loc.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted);margin-right:4px">${loc.active?'إيقاف':'تفعيل'}</button>`:''}
+      </td>
+    </tr>`).join('');
+
+  return `
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+    <div class="stat"><div class="stat-lbl">إجمالي المواقع</div><div class="stat-val" style="color:var(--prog)">${LOCATIONS.length}</div><div class="stat-sub">مسجّلة في النظام</div></div>
+    <div class="stat"><div class="stat-lbl">نشطة</div><div class="stat-val" style="color:var(--success)">${active}</div><div class="stat-sub">متاحة للاختيار في الطلبات</div></div>
+    <div class="stat"><div class="stat-lbl">الأنواع</div><div class="stat-val" style="color:var(--muted)">${[...new Set(LOCATIONS.map(l=>l.type))].length}</div><div class="stat-sub">نوع مختلف من المواقع</div></div>
+  </div>
+
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--prog)">📍 بيانات المشاريع والمواقع — قسم البرامج</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="badge b1">${LOCATIONS.length} موقع</span>
+        ${canEdit?`<button onclick="openNewLoc()" style="padding:8px 18px;background:var(--prog);color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px">+ موقع جديد</button>`:''}
+      </div>
+    </div>
+    <div style="padding:10px 20px;background:#eff6ff;border-bottom:1px solid #bfdbfe;font-size:12px;color:#1d4ed8;font-weight:500">
+      📌 هذه البيانات ثابتة — أدخلها مرة واحدة وستظهر تلقائياً في قوائم إنشاء الطلبات الجديدة
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>اسم الموقع</th><th>المنطقة</th><th>النوع</th><th>المحافظة</th><th>الطاقة الاستيعابية</th><th>المانح المرتبط</th><th>ملاحظات</th><th>الحالة</th><th></th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+// ──────────────── PROC DATA — بيانات الموردين ────────────────
+function renderProcData(){
+  const canEdit = CUR.role==='admin'||CUR.role==='proc';
+  const active   = SUPPLIERS.filter(s=>s.active).length;
+  const byCat    = SUP_CATEGORIES.filter(c=>SUPPLIERS.some(s=>s.category===c));
+
+  const rows = SUPPLIERS.map(sup=>`
+    <tr style="${!sup.active?'opacity:.5':''}">
+      <td class="tm" style="color:var(--proc);font-weight:700">${sup.id}</td>
+      <td><strong>${sup.name}</strong></td>
+      <td><span class="badge b2" style="font-size:10px">${sup.category}</span></td>
+      <td style="font-size:12px">${sup.contact}</td>
+      <td class="tm" style="font-size:12px;direction:ltr;text-align:right">${sup.phone}</td>
+      <td><span style="font-size:11px;padding:2px 7px;border-radius:6px;background:#fff7ed;color:var(--proc);font-weight:700">${sup.location}</span></td>
+      <td style="font-size:12px;color:var(--muted);max-width:180px">${sup.notes}</td>
+      <td><span class="badge ${sup.active?'bok':'bover'}" style="font-size:10px">${sup.active?'نشط':'موقف'}</span></td>
+      <td>${canEdit?`<button onclick="openEditSup('${sup.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted)">تعديل</button>`:''}
+          ${canEdit?`<button onclick="toggleSup('${sup.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted);margin-right:4px">${sup.active?'إيقاف':'تفعيل'}</button>`:''}
+      </td>
+    </tr>`).join('');
+
+  return `
+  <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+    <div class="stat"><div class="stat-lbl">إجمالي الموردين</div><div class="stat-val" style="color:var(--proc)">${SUPPLIERS.length}</div><div class="stat-sub">مسجّلون في النظام</div></div>
+    <div class="stat"><div class="stat-lbl">نشطون</div><div class="stat-val" style="color:var(--success)">${active}</div><div class="stat-sub">يظهرون في قوائم الطلبات</div></div>
+    <div class="stat"><div class="stat-lbl">غير نشطين</div><div class="stat-val" style="color:var(--muted)">${SUPPLIERS.length-active}</div><div class="stat-sub">موقوفون مؤقتاً</div></div>
+    <div class="stat"><div class="stat-lbl">الفئات</div><div class="stat-val" style="color:var(--proc)">${byCat.length}</div><div class="stat-sub">نوع من الموردين</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="ch"><div class="ct">فلترة حسب الفئة</div></div>
+    <div style="padding:14px 20px;display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="filterSup('')" id="sf-all" style="padding:6px 14px;border-radius:20px;border:1.5px solid var(--proc);background:var(--proc);color:#fff;font-size:12px;font-weight:700;cursor:pointer">الكل</button>
+      ${byCat.map(c=>`<button onclick="filterSup('${c}')" id="sf-${c}" style="padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer">${c}</button>`).join('')}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ch">
+      <div class="ct" style="color:var(--proc)">🏭 بيانات الموردين — قسم المشتريات</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="badge b2">${SUPPLIERS.length} مورد</span>
+        ${canEdit?`<button onclick="openNewSup()" style="padding:8px 18px;background:var(--proc);color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px">+ مورد جديد</button>`:''}
+      </div>
+    </div>
+    <div style="padding:10px 20px;background:#fff7ed;border-bottom:1px solid #fed7aa;font-size:12px;color:#9a3412;font-weight:500">
+      📌 الموردون النشطون فقط يظهرون في قوائم الطلبات — يمكن إيقاف أي مورد دون حذفه
+    </div>
+    <div class="tw" id="sup-table">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>اسم المورد</th><th>الفئة</th><th>جهة الاتصال</th><th>الهاتف</th><th>الموقع</th><th>ملاحظات</th><th>الحالة</th><th></th>
+        </tr></thead>
+        <tbody id="sup-tbody">${rows}</tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+// ──────────────── FILTER SUPPLIERS ────────────────
+function filterSup(cat){
+  document.querySelectorAll('[id^="sf-"]').forEach(b=>{
+    b.style.background='#fff'; b.style.color='var(--muted)'; b.style.borderColor='var(--border)';
+  });
+  const activeBtn = document.getElementById(cat?`sf-${cat}`:'sf-all');
+  if(activeBtn){ activeBtn.style.background='var(--proc)'; activeBtn.style.color='#fff'; activeBtn.style.borderColor='var(--proc)'; }
+
+  const filtered = cat ? SUPPLIERS.filter(s=>s.category===cat) : SUPPLIERS;
+  document.getElementById('sup-tbody').innerHTML = filtered.map(sup=>`
+    <tr style="${!sup.active?'opacity:.5':''}">
+      <td class="tm" style="color:var(--proc);font-weight:700">${sup.id}</td>
+      <td><strong>${sup.name}</strong></td>
+      <td><span class="badge b2" style="font-size:10px">${sup.category}</span></td>
+      <td style="font-size:12px">${sup.contact}</td>
+      <td class="tm" style="font-size:12px;direction:ltr;text-align:right">${sup.phone}</td>
+      <td><span style="font-size:11px;padding:2px 7px;border-radius:6px;background:#fff7ed;color:var(--proc);font-weight:700">${sup.location}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${sup.notes}</td>
+      <td><span class="badge ${sup.active?'bok':'bover'}" style="font-size:10px">${sup.active?'نشط':'موقف'}</span></td>
+      <td>
+        <button onclick="openEditSup('${sup.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted)">تعديل</button>
+        <button onclick="toggleSup('${sup.id}')" style="font-size:11px;padding:4px 11px;border:1.5px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;color:var(--muted);margin-right:4px">${sup.active?'إيقاف':'تفعيل'}</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ──────────────── TOGGLE ACTIVE ────────────────
+function toggleSup(id){
+  const s = SUPPLIERS.find(x=>x.id===id);
+  if(!s) return;
+  s.active = !s.active;
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`${s.active?'فعّل':'أوقف'} المورد <strong>${s.name}</strong>`,time:'الآن'});
+  renderTab('proc-data');
+}
+function toggleLoc(id){
+  const l = LOCATIONS.find(x=>x.id===id);
+  if(!l) return;
+  l.active = !l.active;
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`${l.active?'فعّل':'أوقف'} الموقع <strong>${l.name}</strong>`,time:'الآن'});
+  renderTab('prog-data');
+}
+
+// ──────────────── NEW SUPPLIER FORM ────────────────
+function openNewSup(){
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--proc)">🏭 مورد جديد</div>
+    <div class="fgrid">
+      <div class="fg2"><label class="flabel">اسم المورد</label><input class="finput" id="ns-name" placeholder="الاسم الكامل للمورد"></div>
+      <div><label class="flabel">الفئة</label><select class="fselect" id="ns-cat">${SUP_CATEGORIES.map(c=>`<option>${c}</option>`).join('')}</select></div>
+      <div><label class="flabel">الموقع</label><select class="fselect" id="ns-loc">${LOC_AREAS.map(a=>`<option>${a}</option>`).join('')}</select></div>
+      <div><label class="flabel">جهة الاتصال</label><input class="finput" id="ns-contact" placeholder="اسم المسؤول"></div>
+      <div><label class="flabel">رقم الهاتف</label><input class="finput" id="ns-phone" placeholder="+90 5xx xxx xxxx" style="direction:ltr"></div>
+      <div class="fg2"><label class="flabel">ملاحظات</label><textarea class="ftextarea" id="ns-notes" placeholder="شروط الدفع، مواعيد التسليم، ملاحظات خاصة…"></textarea></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--proc)" onclick="saveNewSup()">حفظ المورد →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveNewSup(){
+  const name = document.getElementById('ns-name').value.trim();
+  if(!name){ alert('يرجى إدخال اسم المورد'); return; }
+  const newSup = {
+    id: 'S'+String(SUPPLIERS.length+1).padStart(3,'0'),
+    name, category: document.getElementById('ns-cat').value,
+    contact: document.getElementById('ns-contact').value,
+    phone:   document.getElementById('ns-phone').value,
+    location:document.getElementById('ns-loc').value,
+    notes:   document.getElementById('ns-notes').value,
+    active:  true,
+  };
+  SUPPLIERS.push(newSup);
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`أضاف مورداً جديداً <strong>${newSup.name}</strong> — فئة: ${newSup.category}`,time:'الآن'});
+  closeForm(); renderTab('proc-data');
+}
+
+// ──────────────── EDIT SUPPLIER FORM ────────────────
+function openEditSup(id){
+  const s = SUPPLIERS.find(x=>x.id===id);
+  if(!s) return;
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--proc)">🏭 تعديل المورد <span style="font-size:13px;font-weight:400;color:var(--muted)">${s.id}</span></div>
+    <div class="fgrid">
+      <div class="fg2"><label class="flabel">اسم المورد</label><input class="finput" id="es-name" value="${s.name}"></div>
+      <div><label class="flabel">الفئة</label><select class="fselect" id="es-cat">${SUP_CATEGORIES.map(c=>`<option${c===s.category?' selected':''}>${c}</option>`).join('')}</select></div>
+      <div><label class="flabel">الموقع</label><select class="fselect" id="es-loc">${LOC_AREAS.map(a=>`<option${a===s.location?' selected':''}>${a}</option>`).join('')}</select></div>
+      <div><label class="flabel">جهة الاتصال</label><input class="finput" id="es-contact" value="${s.contact}"></div>
+      <div><label class="flabel">رقم الهاتف</label><input class="finput" id="es-phone" value="${s.phone}" style="direction:ltr"></div>
+      <div class="fg2"><label class="flabel">ملاحظات</label><textarea class="ftextarea" id="es-notes">${s.notes}</textarea></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--proc)" onclick="saveEditSup('${s.id}')">حفظ →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveEditSup(id){
+  const s = SUPPLIERS.find(x=>x.id===id);
+  if(!s) return;
+  s.name    = document.getElementById('es-name').value;
+  s.category= document.getElementById('es-cat').value;
+  s.location= document.getElementById('es-loc').value;
+  s.contact = document.getElementById('es-contact').value;
+  s.phone   = document.getElementById('es-phone').value;
+  s.notes   = document.getElementById('es-notes').value;
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`عدّل بيانات المورد <strong>${s.name}</strong>`,time:'الآن'});
+  closeForm(); renderTab('proc-data');
+}
+
+// ──────────────── NEW LOCATION FORM ────────────────
+function openNewLoc(){
+  const donorKeys = Object.keys(MASTER.donors);
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--prog)">📍 موقع / مشروع جديد</div>
+    <div class="fgrid">
+      <div class="fg2"><label class="flabel">اسم الموقع / المركز</label><input class="finput" id="nl-name" placeholder="مثال: Azaz Field Hospital"></div>
+      <div><label class="flabel">المنطقة</label><select class="fselect" id="nl-area">${LOC_AREAS.map(a=>`<option>${a}</option>`).join('')}</select></div>
+      <div><label class="flabel">المحافظة</label><select class="fselect" id="nl-gov">${LOC_GOVS.map(g=>`<option>${g}</option>`).join('')}</select></div>
+      <div><label class="flabel">نوع الموقع</label><select class="fselect" id="nl-type">${LOC_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></div>
+      <div><label class="flabel">المانح المرتبط</label><select class="fselect" id="nl-donor"><option value="">— غير محدد —</option>${donorKeys.map(d=>`<option>${d}</option>`).join('')}</select></div>
+      <div><label class="flabel">الطاقة الاستيعابية</label><input class="finput" id="nl-cap" placeholder="مثال: 300 patients/day"></div>
+      <div class="fg2"><label class="flabel">الإحداثيات (اختياري)</label><input class="finput" id="nl-coords" placeholder="36.5842, 37.0508" style="direction:ltr"></div>
+      <div class="fg2"><label class="flabel">ملاحظات</label><textarea class="ftextarea" id="nl-notes" placeholder="معلومات إضافية عن الموقع، طبيعة الخدمات، آلية التسليم…"></textarea></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--prog)" onclick="saveNewLoc()">حفظ الموقع →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveNewLoc(){
+  const name = document.getElementById('nl-name').value.trim();
+  if(!name){ alert('يرجى إدخال اسم الموقع'); return; }
+  const newLoc = {
+    id: 'L'+String(LOCATIONS.length+1).padStart(3,'0'),
+    name, area: document.getElementById('nl-area').value,
+    type:        document.getElementById('nl-type').value,
+    governorate: document.getElementById('nl-gov').value,
+    coordinates: document.getElementById('nl-coords').value,
+    capacity:    document.getElementById('nl-cap').value,
+    donor:       document.getElementById('nl-donor').value,
+    notes:       document.getElementById('nl-notes').value,
+    active:      true,
+  };
+  LOCATIONS.push(newLoc);
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`أضاف موقعاً جديداً <strong>${newLoc.name}</strong> — ${newLoc.area}`,time:'الآن'});
+  closeForm(); renderTab('prog-data');
+}
+
+// ──────────────── EDIT LOCATION FORM ────────────────
+function openEditLoc(id){
+  const l = LOCATIONS.find(x=>x.id===id);
+  if(!l) return;
+  const donorKeys = Object.keys(MASTER.donors);
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:var(--prog)">📍 تعديل الموقع <span style="font-size:13px;font-weight:400;color:var(--muted)">${l.id}</span></div>
+    <div class="fgrid">
+      <div class="fg2"><label class="flabel">اسم الموقع</label><input class="finput" id="el-name" value="${l.name}"></div>
+      <div><label class="flabel">المنطقة</label><select class="fselect" id="el-area">${LOC_AREAS.map(a=>`<option${a===l.area?' selected':''}>${a}</option>`).join('')}</select></div>
+      <div><label class="flabel">المحافظة</label><select class="fselect" id="el-gov">${LOC_GOVS.map(g=>`<option${g===l.governorate?' selected':''}>${g}</option>`).join('')}</select></div>
+      <div><label class="flabel">نوع الموقع</label><select class="fselect" id="el-type">${LOC_TYPES.map(t=>`<option${t===l.type?' selected':''}>${t}</option>`).join('')}</select></div>
+      <div><label class="flabel">المانح المرتبط</label><select class="fselect" id="el-donor"><option value="">— غير محدد —</option>${donorKeys.map(d=>`<option${d===l.donor?' selected':''}>${d}</option>`).join('')}</select></div>
+      <div><label class="flabel">الطاقة الاستيعابية</label><input class="finput" id="el-cap" value="${l.capacity}"></div>
+      <div class="fg2"><label class="flabel">الإحداثيات</label><input class="finput" id="el-coords" value="${l.coordinates}" style="direction:ltr"></div>
+      <div class="fg2"><label class="flabel">ملاحظات</label><textarea class="ftextarea" id="el-notes">${l.notes}</textarea></div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--prog)" onclick="saveEditLoc('${l.id}')">حفظ →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveEditLoc(id){
+  const l = LOCATIONS.find(x=>x.id===id);
+  if(!l) return;
+  l.name       = document.getElementById('el-name').value;
+  l.area       = document.getElementById('el-area').value;
+  l.governorate= document.getElementById('el-gov').value;
+  l.type       = document.getElementById('el-type').value;
+  l.donor      = document.getElementById('el-donor').value;
+  l.capacity   = document.getElementById('el-cap').value;
+  l.coordinates= document.getElementById('el-coords').value;
+  l.notes      = document.getElementById('el-notes').value;
+  changelog.unshift({who:CUR.name,role:CUR.role,color:ROLES[CUR.role].color,msg:`عدّل بيانات الموقع <strong>${l.name}</strong>`,time:'الآن'});
+  closeForm(); renderTab('prog-data');
+}
+
+function openNewPR(){
+  const activeLocs = LOCATIONS.filter(l=>l.active);
+  const activeAreas = [...new Set(activeLocs.map(l=>l.area))];
+  document.getElementById('fcard').innerHTML = `
+    <div class="ftitle" style="color:var(--prog)">🔵 طلب شراء جديد</div>
+    <div class="fgrid">
+      <div>
+        <label class="flabel">المانح / Donor</label>
+        <select class="fselect" id="f-donor" onchange="onDonorChange()">
+          <option value="">— اختر المانح —</option>
+          ${Object.keys(MASTER.donors).map(d=>`<option>${d}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="flabel">كود البند / Budget Code</label>
+        <select class="fselect" id="f-code" onchange="onCodeChange()">
+          <option value="">— اختر أولاً المانح —</option>
+        </select>
+      </div>
+      <div class="fg2">
+        <label class="flabel">وصف البند (تلقائي)</label>
+        <input class="finput" id="f-desc-auto" readonly placeholder="يُملأ تلقائياً بعد اختيار البند">
+      </div>
+      <div class="binfo fg2 hidden" id="binfo">
+        <div class="bi"><div class="bi-l">بداية المشروع</div><div class="bi-v" id="bi-start">—</div></div>
+        <div class="bi"><div class="bi-l">نهاية المشروع</div><div class="bi-v" id="bi-end">—</div></div>
+        <div class="bi"><div class="bi-l">المُنفَق</div><div class="bi-v" id="bi-spent" style="color:var(--danger)">—</div></div>
+        <div class="bi"><div class="bi-l">المتاح الفعلي</div><div class="bi-v" id="bi-avail" style="color:var(--success)">—</div></div>
+      </div>
+      <div class="fg2 hidden" id="bwarn-box"></div>
+      <div>
+        <label class="flabel">المنطقة</label>
+        <select class="fselect" id="f-area" onchange="onAreaChange()">
+          <option value="">— اختر المنطقة —</option>
+          ${activeAreas.map(a=>`<option>${a}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="flabel">موقع التسليم</label>
+        <select class="fselect" id="f-center">
+          <option value="">— اختر المنطقة أولاً —</option>
+        </select>
+      </div>
+      <div>
+        <label class="flabel">مقدم الطلب</label>
+        <input class="finput" id="f-req" value="${CUR.name}" placeholder="الاسم الكامل">
+      </div>
+      <div>
+        <label class="flabel">التكلفة التقديرية $</label>
+        <input class="finput" id="f-cost" type="number" placeholder="0" oninput="checkBudget()">
+      </div>
+      <div>
+        <label class="flabel">تاريخ التسليم المطلوب</label>
+        <input class="finput" id="f-del" type="date">
+      </div>
+      <div class="fg2">
+        <label class="flabel">الوصف التفصيلي</label>
+        <textarea class="ftextarea" id="f-fdesc" placeholder="وصف تفصيلي للطلب…"></textarea>
+      </div>
+    </div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:var(--prog)" onclick="submitNewPR()">حفظ الطلب →</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function onAreaChange(){
+  const area = document.getElementById('f-area')?.value;
+  const centerEl = document.getElementById('f-center');
+  if(!centerEl) return;
+  const locs = LOCATIONS.filter(l=>l.active && (!area || l.area===area));
+  centerEl.innerHTML = `<option value="">— اختر الموقع —</option>` +
+    locs.map(l=>`<option value="${l.name}">${l.name} (${l.type})</option>`).join('');
+}
+
+function onDonorChange(){
+  const donor = document.getElementById('f-donor').value;
+  const codeEl = document.getElementById('f-code');
+  if(!donor){ codeEl.innerHTML='<option value="">— اختر أولاً المانح —</option>'; return; }
+  const lines = MASTER.budgetLines.filter(l=>l.donor===donor);
+  codeEl.innerHTML = `<option value="">— اختر البند —</option>` +
+    lines.map(l=>`<option value="${l.code}">${l.code} — ${l.desc.substring(0,45)}</option>`).join('');
+  document.getElementById('f-desc-auto').value = '';
+  document.getElementById('binfo').classList.add('hidden');
+}
+
+function onCodeChange(){
+  const donor = document.getElementById('f-donor').value;
+  const code  = document.getElementById('f-code').value;
+  if(!donor||!code) return;
+  const line = getLine(donor,code);
+  const d    = MASTER.donors[donor];
+  const stat = getBudgetStatus(donor,code);
+  if(line){
+    document.getElementById('f-desc-auto').value = line.desc;
+    document.getElementById('binfo').classList.remove('hidden');
+    document.getElementById('bi-start').textContent = d.start;
+    document.getElementById('bi-end').textContent   = d.end;
+    document.getElementById('bi-spent').textContent = '$'+fmt(stat.spent);
+    document.getElementById('bi-avail').textContent = '$'+fmt(stat.available);
+    if(stat.committed>0){
+      document.getElementById('bi-avail').textContent = '$'+fmt(stat.available)+' (محجوز $'+fmt(stat.committed)+')';
+    }
+  }
+  checkBudget();
+}
+
+function checkBudget(){
+  const donor = document.getElementById('f-donor').value;
+  const code  = document.getElementById('f-code').value;
+  const cost  = parseFloat(document.getElementById('f-cost').value)||0;
+  const wbox  = document.getElementById('bwarn-box');
+  if(!donor||!code||!cost){ wbox.classList.add('hidden'); return; }
+  const stat = getBudgetStatus(donor,code);
+  if(!stat){ wbox.classList.add('hidden'); return; }
+  wbox.classList.remove('hidden');
+  if(cost > stat.available){
+    wbox.className='bwarn-box fg2';
+    wbox.style.cssText='background:#fee2e2;border:1px solid #fecaca;color:#991b1b;grid-column:1/-1;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600';
+    wbox.innerHTML=`⚠️ التكلفة المُدخلة ($${fmt(cost)}) تتجاوز المتاح الفعلي ($${fmt(stat.available)}) في هذا البند!`;
+  } else if(cost > stat.available*0.8){
+    wbox.style.cssText='background:#fef3c7;border:1px solid #fde68a;color:#92400e;grid-column:1/-1;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600';
+    wbox.innerHTML=`💡 تنبيه: هذا الطلب سيستهلك ${pct(cost,stat.available)}% من الرصيد المتاح في هذا البند`;
+  } else {
+    wbox.style.cssText='background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;grid-column:1/-1;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:600';
+    wbox.innerHTML=`✅ الميزانية كافية — سيتبقى $${fmt(stat.available-cost)} بعد هذا الطلب`;
+  }
+}
+
+function submitNewPR(){
+  const donor = document.getElementById('f-donor').value;
+  const code  = document.getElementById('f-code').value;
+  const cost  = parseFloat(document.getElementById('f-cost').value)||0;
+  if(!donor){ alert('يرجى اختيار المانح'); return; }
+  if(!code){ alert('يرجى اختيار كود البند'); return; }
+  const stat = getBudgetStatus(donor,code);
+  if(stat && cost>stat.available){
+    if(!confirm(`⚠️ التكلفة تتجاوز الميزانية المتاحة. هل تريد المتابعة على مسؤوليتك؟`)){ return; }
+  }
+  const now = new Date();
+  const newPR = {
+    id: 'SYR-'+pad(now.getMonth()+1)+String(now.getFullYear()).slice(-2)+'-'+String(prs.length+1).padStart(3,'0'),
+    date: fmtDate(now), donor, code,
+    area:   document.getElementById('f-area').value,
+    center: document.getElementById('f-center').value,
+    requestor: document.getElementById('f-req').value,
+    desc: document.getElementById('f-fdesc').value || document.getElementById('f-desc-auto').value,
+    estCost: cost,
+    reqDelivery: formatDateStr(document.getElementById('f-del').value),
+    prReceived:'',cbaPO:'',cbaOK:'',supplier:'',costUSD:0,person:'',
+    procSt:'',finSt:'',agreedDel:'',actualDel:'',
+    finFileDate:'',finRec:'',payDate:'', stage:1,
+  };
+  prs.unshift(newPR);
+  changelog.unshift({ who:CUR.name, role:CUR.role, color:'#2563eb', msg:`أضاف طلباً جديداً <strong>${newPR.id}</strong> — ${donor} / ${code} — $${fmt(cost)}`, time:'الآن' });
+  closeForm();
+  renderTab('prog');
+}
+
+// ═══════════════════════════════════════════════════════
+// FORMS — EDIT
+// ═══════════════════════════════════════════════════════
+function openEdit(prId, section){
+  const p = prs.find(x=>x.id===prId);
+  if(!p) return;
+  const colors = {prog:'var(--prog)',proc:'var(--proc)',log:'var(--log)',fin:'var(--fin)'};
+  const color = colors[section]||'var(--prog)';
+  const stat = getBudgetStatus(p.donor, p.code);
+
+  let body = '';
+  if(section==='prog'){
+    body=`
+      <div>
+        <label class="flabel">مقدم الطلب</label>
+        <input class="finput" id="e-requestor" value="${p.requestor}">
+      </div>
+      <div>
+        <label class="flabel">التكلفة التقديرية $</label>
+        <input class="finput" id="e-estCost" type="number" value="${p.estCost}">
+      </div>
+      <div>
+        <label class="flabel">تاريخ التسليم المطلوب</label>
+        <input class="finput" id="e-reqDelivery" type="date" value="${toDateInput(p.reqDelivery)}">
+      </div>
+      <div>
+        <label class="flabel">المنطقة</label>
+        <select class="fselect" id="e-area">${MASTER.areas.map(a=>`<option${a===p.area?' selected':''}>${a}</option>`).join('')}</select>
+      </div>
+      <div class="fg2">
+        <label class="flabel">الوصف</label>
+        <textarea class="ftextarea" id="e-desc">${p.desc}</textarea>
+      </div>`;
+  } else if(section==='proc'){
+    body=`
+      <div style="grid-column:1/-1;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted)">
+        <strong style="color:var(--text)">${p.id}</strong> — ${p.desc.substring(0,60)}…
+        ${stat?`<span style="margin-right:16px;color:var(--success)">متاح: <strong>$${fmt(stat.available)}</strong></span>`:''}
+      </div>
+      <div><label class="flabel">استلام الطلب</label><input class="finput" id="e-prReceived" type="date" value="${toDateInput(p.prReceived)}"></div>
+      <div><label class="flabel">تاريخ CBA+PO</label><input class="finput" id="e-cbaPO" type="date" value="${toDateInput(p.cbaPO)}"></div>
+      <div><label class="flabel">موافقة CBA</label><input class="finput" id="e-cbaOK" type="date" value="${toDateInput(p.cbaOK)}"></div>
+      <div><label class="flabel">المورد</label><select class="fselect" id="e-supplier"><option value="">—</option>${SUPPLIERS.filter(s=>s.active).map(s=>`<option${s.name===p.supplier?' selected':''}>${s.name}</option>`).join('')}${p.supplier&&!SUPPLIERS.find(s=>s.name===p.supplier)?`<option selected>${p.supplier}</option>`:''}</select></div>
+      <div><label class="flabel">التكلفة الفعلية $</label><input class="finput" id="e-costUSD" type="number" value="${p.costUSD}"></div>
+      <div><label class="flabel">المسؤول</label><input class="finput" id="e-person" value="${p.person}"></div>
+      <div><label class="flabel">حالة المشتريات</label><select class="fselect" id="e-procSt">${MASTER.procStatuses.map(s=>`<option${s===p.procSt?' selected':''}>${s}</option>`).join('')}</select></div>
+      <div><label class="flabel">حالة الملف المالي</label><select class="fselect" id="e-finSt"><option value="">—</option>${MASTER.finStatuses.map(s=>`<option${s===p.finSt?' selected':''}>${s}</option>`).join('')}</select></div>`;
+  } else if(section==='log'){
+    body=`
+      <div style="grid-column:1/-1;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted)">
+        <strong style="color:var(--text)">${p.id}</strong> — ${p.supplier||'لم يُحدد المورد بعد'} — تسليم مطلوب: ${p.reqDelivery||'—'}
+      </div>
+      <div><label class="flabel">تاريخ التسليم المتفق عليه</label><input class="finput" id="e-agreedDel" type="date" value="${toDateInput(p.agreedDel)}"></div>
+      <div><label class="flabel">تاريخ التسليم الفعلي</label><input class="finput" id="e-actualDel" type="date" value="${toDateInput(p.actualDel)}"></div>`;
+  } else if(section==='fin'){
+    const line = getLine(p.donor,p.code);
+    body=`
+      <div style="grid-column:1/-1;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted)">
+        <strong style="color:var(--text)">${p.id}</strong> — ${p.donor} / ${p.code} — تكلفة: $${fmt(p.costUSD)}
+        ${line?`<br>المُنفَق من البند: <strong style="color:var(--danger)">$${fmt(line.spent)}</strong> — المتاح: <strong style="color:var(--success)">$${stat?fmt(stat.available):'—'}</strong>`:''}
+      </div>
+      <div><label class="flabel">تاريخ التسليم من المورد</label><input class="finput" id="e-finFileDate" type="date" value="${toDateInput(p.finFileDate)}"></div>
+      <div><label class="flabel">استلام المالية للملف</label><input class="finput" id="e-finRec" type="date" value="${toDateInput(p.finRec)}"></div>
+      <div><label class="flabel">تاريخ الدفع</label><input class="finput" id="e-payDate" type="date" value="${toDateInput(p.payDate)}"></div>
+      <div style="grid-column:1/-1;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:12px;color:#92400e;font-weight:500">
+        💡 عند إدخال تاريخ الدفع → Stage يصبح 6 ✅ و Spent يُحدَّث تلقائياً في الميزانية
+      </div>`;
+  }
+
+  document.getElementById('fcard').innerHTML=`
+    <div class="ftitle" style="color:${color}">${{prog:'🔵 تعديل — Programs',proc:'🟠 تعديل — Procurement',log:'🟢 تعديل — Logistics',fin:'🟣 تعديل — Finance'}[section]} <span style="font-size:13px;font-weight:400;color:var(--muted)">${prId}</span></div>
+    <div class="fgrid">${body}</div>
+    <div class="factions">
+      <button class="fbtn-c" onclick="closeForm()">إلغاء</button>
+      <button class="fbtn-s" style="background:${color}" onclick="saveEdit('${prId}','${section}')">حفظ ←</button>
+    </div>`;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+function saveEdit(prId, section){
+  const p = prs.find(x=>x.id===prId);
+  if(!p) return;
+  const g = id => document.getElementById(id);
+  const gv = (id,num=false) => { const el=g(id); if(!el) return num?0:''; return num?parseFloat(el.value)||0:el.value; };
+  const gd = id => formatDateStr(gv(id));
+
+  const changes = [];
+
+  if(section==='prog'){
+    const old={requestor:p.requestor,estCost:p.estCost};
+    p.requestor=gv('e-requestor'); p.estCost=gv('e-estCost',true);
+    p.reqDelivery=gd('e-reqDelivery'); p.area=gv('e-area'); p.desc=gv('e-desc');
+    if(old.requestor!==p.requestor) changes.push(`مقدم الطلب: ${old.requestor} → ${p.requestor}`);
+  } else if(section==='proc'){
+    p.prReceived=gd('e-prReceived'); p.cbaPO=gd('e-cbaPO'); p.cbaOK=gd('e-cbaOK');
+    p.supplier=gv('e-supplier'); p.costUSD=gv('e-costUSD',true);
+    p.person=gv('e-person'); p.procSt=gv('e-procSt'); p.finSt=gv('e-finSt');
+    changes.push(`حالة المشتريات: ${p.procSt}`);
+  } else if(section==='log'){
+    p.agreedDel=gd('e-agreedDel'); p.actualDel=gd('e-actualDel');
+    if(p.actualDel) changes.push(`تسليم فعلي: ${p.actualDel}`);
+  } else if(section==='fin'){
+    p.finFileDate=gd('e-finFileDate'); p.finRec=gd('e-finRec'); p.payDate=gd('e-payDate');
+    // عند الدفع: حدّث Spent في الميزانية
+    if(p.payDate && p.costUSD){
+      const line = getLine(p.donor,p.code);
+      if(line && p.stage<6){
+        line.spent += p.costUSD;
+        changes.push(`✅ تحديث Spent في الميزانية: +$${fmt(p.costUSD)} للبند ${p.code}`);
+      }
+    }
+  }
+
+  // إعادة حساب Stage
+  const prev = p.stage;
+  p.stage=1;
+  if(p.prReceived)   p.stage=2;
+  if(p.actualDel)    p.stage=3;
+  if(p.finFileDate)  p.stage=4;
+  if(p.finRec)       p.stage=5;
+  if(p.payDate)      p.stage=6;
+  if(p.stage!==prev) changes.push(`Stage: ${prev} → ${p.stage}`);
+
+  changelog.unshift({ who:CUR.name, role:CUR.role, color:ROLES[CUR.role].color,
+    msg:`عدّل <strong>${prId}</strong>${changes.length?' — '+changes.join(' · '):''}`,
+    time:'الآن' });
+  closeForm();
+  renderTab(section==='log'?'log':section==='fin'?'fin':section);
+}
+
+function closeForm(){ document.getElementById('overlay').classList.add('hidden'); }
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function denied(){ return `<div class="denied"><div style="font-size:48px">🔒</div><div style="font-size:18px;font-weight:700">صلاحية محدودة</div><div style="font-size:14px;color:var(--muted);max-width:300px;line-height:1.6;text-align:center">ليس لديك صلاحية الوصول لهذا القسم. تواصل مع المدير.</div></div>`; }
+
+const MONTHS = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+const MNAMES  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function parseDate(s){
+  if(!s) return null;
+  const m=s.match(/(\d+)\s+(\w+)\s+(\d+)/);
+  if(!m) return null;
+  return new Date(+m[3], MONTHS[m[2]]||0, +m[1]);
+}
+function isOverdue(s){ const d=parseDate(s); return d&&d<new Date(); }
+function daysDiff(s){ const d=parseDate(s); return d?Math.floor((new Date()-d)/86400000):0; }
+function fmtDate(d){ return `${pad(d.getDate())} ${MNAMES[d.getMonth()]} ${d.getFullYear()}`; }
+function formatDateStr(v){ if(!v) return ''; const d=new Date(v); return fmtDate(d); }
+function toDateInput(s){ const d=parseDate(s); if(!d) return ''; return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmt(n){ return Math.round(n).toLocaleString(); }
+function pct(a,b){ return b?Math.round(a/b*100):0; }
+</script>
+</body>
+</html>
