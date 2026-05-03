@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import {
   Edit, Eye, Search, X, AlertTriangle, UserCircle,
   ChevronUp, ChevronDown, ChevronsUpDown, Filter, Download, SlidersHorizontal,
-  TrendingUp,
+  TrendingUp, Calendar,
 } from "lucide-react";
 
 export interface BudgetOverrunInfo {
@@ -80,6 +80,8 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
   const [filterPerson, setFilterPerson] = useState("الكل");
   const [filterOverdue, setFilterOverdue] = useState(false);
   const [filterOverrun, setFilterOverrun] = useState(false);
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo,   setFilterDateTo]   = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [sortCol, setSortCol] = useState<SortCol | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -132,6 +134,15 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
     );
     if (filterOverdue) list = list.filter(pr => isOverdue(pr, maxStage));
     if (filterOverrun) list = list.filter(pr => (`${pr.donor}||${pr.code}`) in budgetOverrun);
+    if (filterDateFrom) {
+      const from = new Date(filterDateFrom);
+      list = list.filter(pr => { const d = new Date(pr.date); return !isNaN(d.getTime()) && d >= from; });
+    }
+    if (filterDateTo) {
+      const to = new Date(filterDateTo);
+      to.setHours(23, 59, 59, 999);
+      list = list.filter(pr => { const d = new Date(pr.date); return !isNaN(d.getTime()) && d <= to; });
+    }
 
     if (sortCol) {
       list = [...list].sort((a, b) => {
@@ -147,12 +158,13 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
       });
     }
     return list;
-  }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterOverdue, sortCol, sortDir, maxStage]);
+  }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterOverdue, filterOverrun, filterDateFrom, filterDateTo, sortCol, sortDir, maxStage]);
 
   const overdueCount  = prs.filter(pr => isOverdue(pr, maxStage)).length;
   const overrunCount  = prs.filter(pr => (`${pr.donor}||${pr.code}`) in budgetOverrun).length;
   const activeFilters = [filterDonor, filterStage, filterArea, filterPerson].filter(f => f !== "الكل").length
-    + (filterOverdue ? 1 : 0) + (filterOverrun ? 1 : 0);
+    + (filterOverdue ? 1 : 0) + (filterOverrun ? 1 : 0)
+    + (filterDateFrom || filterDateTo ? 1 : 0);
 
   // Unique overrun budget lines visible to this list
   const overrunLines = useMemo(() => {
@@ -287,7 +299,11 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
             </p>
             {activeFilters > 0 && (
               <button
-                onClick={() => { setFilterDonor("الكل"); setFilterStage("الكل"); setFilterArea("الكل"); setFilterPerson("الكل"); setFilterOverdue(false); }}
+                onClick={() => {
+                  setFilterDonor("الكل"); setFilterStage("الكل"); setFilterArea("الكل");
+                  setFilterPerson("الكل"); setFilterOverdue(false); setFilterOverrun(false);
+                  setFilterDateFrom(""); setFilterDateTo("");
+                }}
                 className="text-xs text-red-500 hover:text-red-700 font-medium"
               >
                 مسح الكل
@@ -331,6 +347,47 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               </select>
             </div>
           </div>
+          {/* Date range row */}
+          <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 shrink-0 self-center">
+              <Calendar className="h-3.5 w-3.5" />
+              نطاق التاريخ
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400">من</label>
+              <input
+                type="date"
+                value={filterDateFrom}
+                onChange={e => setFilterDateFrom(e.target.value)}
+                max={filterDateTo || undefined}
+                className="border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400">إلى</label>
+              <input
+                type="date"
+                value={filterDateTo}
+                onChange={e => setFilterDateTo(e.target.value)}
+                min={filterDateFrom || undefined}
+                className="border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              />
+            </div>
+            {(filterDateFrom || filterDateTo) && (
+              <button
+                onClick={() => { setFilterDateFrom(""); setFilterDateTo(""); }}
+                className="self-end pb-1.5 text-xs text-slate-400 hover:text-red-500 flex items-center gap-1"
+              >
+                <X className="h-3 w-3" /> مسح التاريخ
+              </button>
+            )}
+            {filterDateFrom && filterDateTo && (
+              <span className="self-end pb-2 text-xs text-blue-600 font-medium">
+                {filtered.length} طلب في هذه الفترة
+              </span>
+            )}
+          </div>
+
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 cursor-pointer w-fit">
               <input
