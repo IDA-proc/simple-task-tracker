@@ -147,6 +147,18 @@ export const STAGE_RULES: StageRule[] = [
   { stage: 6, label: "مكتمل ومدفوع",       description: "تم الدفع وإغلاق الطلب وتحديث الميزانية",          trigger: "تعبئة تاريخ الدفع (payDate)",             color: "bg-emerald-500" },
 ];
 
+const STAGE_SETTINGS_KEY_EXT = "syr_stage_rules_v1";
+export function loadStageRules(): StageRule[] {
+  try {
+    const s = localStorage.getItem(STAGE_SETTINGS_KEY_EXT);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch { /* ignore */ }
+  return STAGE_RULES;
+}
+
 // Default permissions per role
 export function defaultPermsForRole(role: string): UserPermissions {
   return defaultPerms(role);

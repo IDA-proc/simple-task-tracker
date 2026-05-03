@@ -1,5 +1,5 @@
 import { useStore, useAuth } from "@/data/store";
-import { isCashBlocked } from "@/data/initialData";
+import { isCashBlocked, loadStageRules } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, Banknote } from "lucide-react";
 
@@ -12,9 +12,6 @@ function parseLooseDate(d: string): Date | null {
   return isNaN(p.getTime()) ? null : p;
 }
 
-const STAGE_NAMES  = ["إنشاء الطلب","استلام المشتريات","إعداد أمر الشراء","متفق على التسليم","تم التسليم","مكتمل ومدفوع"];
-const STAGE_COLORS = ["bg-slate-400","bg-blue-500","bg-indigo-500","bg-orange-500","bg-purple-500","bg-emerald-500"];
-
 export default function Dashboard() {
   const { state } = useStore();
   const { user } = useAuth();
@@ -22,9 +19,13 @@ export default function Dashboard() {
   const role = user?.role || "";
   const now = new Date();
 
+  // ── Dynamic stage rules from settings ───────────────────────────────
+  const stageRules = loadStageRules();
+  const maxStage   = stageRules[stageRules.length - 1]?.stage ?? 6;
+
   // ── Common derived data ──────────────────────────────────────────────
-  const activePRs    = prs.filter(p => p.stage < 6);
-  const completedPRs = prs.filter(p => p.stage === 6);
+  const activePRs    = prs.filter(p => p.stage < maxStage);
+  const completedPRs = prs.filter(p => p.stage === maxStage);
   const totalBudget  = budgetLines.reduce((s, l) => s + l.total, 0);
   const baseSpent    = budgetLines.reduce((s, l) => s + l.spent, 0);
   const prPaid       = completedPRs.reduce((s, p) => s + (p.costUSD || 0), 0);
@@ -33,7 +34,7 @@ export default function Dashboard() {
   const available    = totalBudget - totalSpent - committed;
 
   const overduePRs = prs
-    .filter(p => { if (p.stage === 6 || p.actualDel) return false; const d = parseLooseDate(p.reqDelivery); return d && d < now; })
+    .filter(p => { if (p.stage === maxStage || p.actualDel) return false; const d = parseLooseDate(p.reqDelivery); return d && d < now; })
     .map(p => { const d = parseLooseDate(p.reqDelivery)!; return { ...p, daysLate: daysBetween(d, now) }; })
     .sort((a, b) => b.daysLate - a.daysLate);
 
@@ -42,15 +43,15 @@ export default function Dashboard() {
     isCashBlocked(p)
   );
 
-  const stageCounts = [1,2,3,4,5,6].map(s => ({ stage:s, count: prs.filter(p => p.stage===s).length }));
+  const stageCounts = stageRules.map(r => ({ stage: r.stage, label: r.label, color: r.color, count: prs.filter(p => p.stage === r.stage).length }));
   const maxCount = Math.max(...stageCounts.map(s => s.count), 1);
 
   const donorBudgets = Array.from(new Set(budgetLines.map(b => b.donor))).map(donor => {
     const lines = budgetLines.filter(b => b.donor === donor);
     const dTotal = lines.reduce((s,l)=>s+l.total,0);
     const dBase  = lines.reduce((s,l)=>s+l.spent,0);
-    const dPaid  = prs.filter(p=>p.donor===donor&&p.stage===6).reduce((s,p)=>s+(p.costUSD||0),0);
-    const dComm  = prs.filter(p=>p.donor===donor&&p.stage<6).reduce((s,p)=>s+(p.costUSD||p.estCost),0);
+    const dPaid  = prs.filter(p=>p.donor===donor&&p.stage===maxStage).reduce((s,p)=>s+(p.costUSD||0),0);
+    const dComm  = prs.filter(p=>p.donor===donor&&p.stage<maxStage).reduce((s,p)=>s+(p.costUSD||p.estCost),0);
     const dSpent = dBase + dPaid;
     const pct    = Math.round(((dSpent+dComm)/dTotal)*100);
     return { donor, total:dTotal, spent:dSpent, committed:dComm, available:dTotal-dSpent-dComm, pct };
@@ -336,13 +337,13 @@ export default function Dashboard() {
             <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide">مسار الطلبات — Pipeline</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {stageCounts.map((s, i) => (
+            {stageCounts.map((s) => (
               <div key={s.stage} className="flex items-center gap-3">
-                <div className="w-40 text-sm text-slate-600 font-medium text-right shrink-0">{STAGE_NAMES[i]}</div>
+                <div className="w-40 text-sm text-slate-600 font-medium text-right shrink-0 truncate">{s.label}</div>
                 <div className="flex-1 bg-slate-100 rounded-full h-5 overflow-hidden relative">
-                  <div className={`h-full ${STAGE_COLORS[i]} rounded-full transition-all duration-700`} style={{ width:`${s.count===0?0:Math.max(4,(s.count/maxCount)*100)}%` }} />
+                  <div className={`h-full ${s.color} rounded-full transition-all duration-700`} style={{ width:`${s.count===0?0:Math.max(4,(s.count/maxCount)*100)}%` }} />
                 </div>
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 ${s.count>0?STAGE_COLORS[i]:'bg-slate-300'}`}>{s.count}</div>
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 ${s.count>0?s.color:'bg-slate-300'}`}>{s.count}</div>
               </div>
             ))}
           </CardContent>

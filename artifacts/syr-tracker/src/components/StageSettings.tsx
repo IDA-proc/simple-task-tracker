@@ -1,18 +1,38 @@
 import { useState } from "react";
 import { STAGE_RULES, StageRule, loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES } from "@/data/initialData";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
+
+const COLOR_PALETTE: { value: string; hex: string; label: string }[] = [
+  { value: "bg-slate-400",   hex: "#94a3b8", label: "رمادي" },
+  { value: "bg-blue-500",    hex: "#3b82f6", label: "أزرق" },
+  { value: "bg-indigo-500",  hex: "#6366f1", label: "نيلي" },
+  { value: "bg-violet-500",  hex: "#8b5cf6", label: "بنفسجي فاتح" },
+  { value: "bg-purple-500",  hex: "#a855f7", label: "بنفسجي" },
+  { value: "bg-pink-500",    hex: "#ec4899", label: "وردي" },
+  { value: "bg-rose-500",    hex: "#f43f5e", label: "أحمر وردي" },
+  { value: "bg-orange-500",  hex: "#f97316", label: "برتقالي" },
+  { value: "bg-amber-500",   hex: "#f59e0b", label: "عنبري" },
+  { value: "bg-yellow-500",  hex: "#eab308", label: "أصفر" },
+  { value: "bg-teal-500",    hex: "#14b8a6", label: "زيتي" },
+  { value: "bg-emerald-500", hex: "#10b981", label: "أخضر" },
+  { value: "bg-cyan-500",    hex: "#06b6d4", label: "سماوي" },
+  { value: "bg-red-500",     hex: "#ef4444", label: "أحمر" },
+];
 
 function loadRules(): StageRule[] {
   try {
     const s = localStorage.getItem(STAGE_SETTINGS_KEY);
-    if (s) return JSON.parse(s);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
   } catch {}
   return STAGE_RULES;
 }
@@ -21,17 +41,62 @@ function saveRules(rules: StageRule[]) {
   localStorage.setItem(STAGE_SETTINGS_KEY, JSON.stringify(rules));
 }
 
+function renumber(rules: StageRule[]): StageRule[] {
+  return rules.map((r, i) => ({ ...r, stage: i + 1 }));
+}
+
+function ColorPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-1">
+      {COLOR_PALETTE.map(c => (
+        <button
+          key={c.value}
+          type="button"
+          title={c.label}
+          onClick={() => onChange(c.value)}
+          className={`w-6 h-6 rounded-full border-2 transition-all ${value === c.value ? "border-slate-800 scale-125 shadow-md" : "border-transparent hover:scale-110"}`}
+          style={{ backgroundColor: c.hex }}
+        />
+      ))}
+    </div>
+  );
+}
+
+const EMPTY_STAGE: Omit<StageRule, "stage"> = {
+  label: "",
+  description: "",
+  trigger: "",
+  color: "bg-blue-500",
+};
+
 export function StageSettings() {
   const [rules, setRules] = useState<StageRule[]>(loadRules);
   const [saved, setSaved] = useState(false);
+  const [addingStage, setAddingStage] = useState(false);
+  const [newStage, setNewStage] = useState<Omit<StageRule, "stage">>({ ...EMPTY_STAGE });
 
   // Supplier categories state
   const [cats, setCats] = useState<string[]>(loadSupplierCategories);
   const [newCat, setNewCat] = useState("");
   const [catsSaved, setCatsSaved] = useState(false);
 
-  const update = (idx: number, field: keyof StageRule, value: string) => {
+  const updateRule = (idx: number, field: keyof StageRule, value: string) => {
     setRules(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
+    setSaved(false);
+  };
+
+  const handleDeleteStage = (idx: number) => {
+    if (rules[idx].stage === 1) return; // can't delete first stage
+    setRules(prev => renumber(prev.filter((_, i) => i !== idx)));
+    setSaved(false);
+  };
+
+  const handleAddStage = () => {
+    if (!newStage.label.trim()) return;
+    const nextNum = rules.length + 1;
+    setRules(prev => [...prev, { ...newStage, label: newStage.label.trim(), stage: nextNum }]);
+    setNewStage({ ...EMPTY_STAGE });
+    setAddingStage(false);
     setSaved(false);
   };
 
@@ -42,7 +107,7 @@ export function StageSettings() {
   };
 
   const handleReset = () => {
-    setRules(STAGE_RULES);
+    setRules([...STAGE_RULES]);
     saveRules(STAGE_RULES);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -75,34 +140,42 @@ export function StageSettings() {
     setTimeout(() => setCatsSaved(false), 2000);
   };
 
+  const hexForColor = (cls: string) => COLOR_PALETTE.find(c => c.value === cls)?.hex ?? "#94a3b8";
+
   return (
     <div className="space-y-10" dir="rtl">
 
       {/* ── Section 1: Stage Rules ── */}
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
               <Settings2 className="h-6 w-6 text-slate-600" />
               إعدادات مراحل الطلبات
             </h2>
-            <p className="text-sm text-slate-500 mt-1">حدد الشرط الذي يجب تحقيقه للانتقال إلى كل مرحلة</p>
+            <p className="text-sm text-slate-500 mt-1">عدّل مسميات المراحل وألوانها وشروط الانتقال — أو أضف مراحل جديدة</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleReset} className="text-sm">إعادة الضبط</Button>
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" size="sm" onClick={handleReset} className="gap-1">
+              <RotateCcw className="h-3.5 w-3.5" />
+              إعادة الضبط
+            </Button>
             <Button onClick={handleSave} className="bg-slate-900 hover:bg-slate-800 gap-2">
-              {saved ? <CheckCircle className="h-4 w-4 text-emerald-400" /> : null}
+              {saved && <CheckCircle className="h-4 w-4 text-emerald-400" />}
               {saved ? "تم الحفظ" : "حفظ الإعدادات"}
             </Button>
           </div>
         </div>
 
-        {/* Visual flow */}
+        {/* Visual pipeline flow */}
         <div className="flex items-center gap-1 overflow-x-auto pb-2">
           {rules.map((rule, i) => (
             <div key={rule.stage} className="flex items-center gap-1 shrink-0">
-              <div className={`w-8 h-8 rounded-full ${rule.color} flex items-center justify-center text-white text-xs font-bold shrink-0`}>
-                {rule.stage}
+              <div
+                className={`h-8 px-3 rounded-full ${rule.color} flex items-center justify-center text-white text-xs font-bold shrink-0 gap-1.5 whitespace-nowrap`}
+              >
+                <span>{rule.stage}</span>
+                <span className="hidden sm:inline opacity-90">{rule.label}</span>
               </div>
               {i < rules.length - 1 && <ChevronLeft className="h-4 w-4 text-slate-300 shrink-0" />}
             </div>
@@ -110,37 +183,73 @@ export function StageSettings() {
         </div>
 
         {/* Stage cards */}
-        <div className="space-y-4">
+        <div className="space-y-3">
           {rules.map((rule, idx) => (
-            <Card key={rule.stage} className="shadow-sm">
-              <CardHeader className="pb-3 pt-4">
-                <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-full ${rule.color} flex items-center justify-center text-white font-bold text-sm shrink-0`}>
+            <Card key={`${rule.stage}-${idx}`} className="shadow-sm border border-slate-200">
+              <CardHeader className="pb-0 pt-4 px-5">
+                <div className="flex items-start gap-3">
+                  {/* Stage number badge */}
+                  <div
+                    className={`w-10 h-10 rounded-full ${rule.color} flex items-center justify-center text-white font-bold text-sm shrink-0 mt-0.5`}
+                  >
                     {rule.stage}
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <CardTitle className="text-base font-bold text-slate-800">{rule.label}</CardTitle>
-                      <Badge variant="outline" className="text-xs">مرحلة {rule.stage}</Badge>
+
+                  <div className="flex-1 space-y-3">
+                    {/* Label row */}
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex-1 min-w-[180px] space-y-1">
+                        <Label className="text-xs font-semibold text-slate-500">اسم / مسمى المرحلة</Label>
+                        <Input
+                          value={rule.label}
+                          onChange={e => updateRule(idx, "label", e.target.value)}
+                          className="text-right font-semibold text-slate-800"
+                          placeholder="اسم المرحلة"
+                        />
+                      </div>
+                      <Badge variant="outline" className="text-xs self-end mb-1 shrink-0">مرحلة {rule.stage}</Badge>
+                      {rule.stage !== 1 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteStage(idx)}
+                          className="text-red-400 hover:text-red-600 hover:bg-red-50 self-end mb-0.5 shrink-0"
+                          title="حذف هذه المرحلة"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Color picker */}
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-slate-500">
+                        لون المرحلة —{" "}
+                        <span style={{ color: hexForColor(rule.color) }} className="font-medium">
+                          {COLOR_PALETTE.find(c => c.value === rule.color)?.label ?? rule.color}
+                        </span>
+                      </Label>
+                      <ColorPicker value={rule.color} onChange={v => updateRule(idx, "color", v)} />
                     </div>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="pt-0 space-y-3">
+
+              <CardContent className="pt-3 px-5 pb-4 space-y-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold text-slate-500">وصف المرحلة</Label>
                   <Input
                     value={rule.description}
-                    onChange={e => update(idx, "description", e.target.value)}
+                    onChange={e => updateRule(idx, "description", e.target.value)}
                     className="text-right text-sm"
                     placeholder="وصف ما يحدث في هذه المرحلة"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-500">شرط الانتقال لهذه المرحلة</Label>
+                  <Label className="text-xs font-semibold text-slate-500">شرط الانتقال إلى هذه المرحلة</Label>
                   <Input
                     value={rule.trigger}
-                    onChange={e => update(idx, "trigger", e.target.value)}
+                    onChange={e => updateRule(idx, "trigger", e.target.value)}
                     className="text-right text-sm"
                     placeholder="ما الذي يجب تعبئته أو تنفيذه للوصول لهذه المرحلة؟"
                     disabled={rule.stage === 1}
@@ -153,6 +262,89 @@ export function StageSettings() {
             </Card>
           ))}
         </div>
+
+        {/* Add new stage */}
+        {!addingStage ? (
+          <Button
+            variant="outline"
+            onClick={() => setAddingStage(true)}
+            className="w-full border-dashed border-slate-300 text-slate-500 hover:text-slate-700 hover:border-slate-400 gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            إضافة مرحلة جديدة
+          </Button>
+        ) : (
+          <Card className="border-2 border-dashed border-blue-300 bg-blue-50/40 shadow-sm">
+            <CardContent className="pt-5 pb-4 px-5 space-y-4">
+              <div className="flex items-center gap-2 mb-1">
+                <GripVertical className="h-4 w-4 text-blue-400" />
+                <span className="text-sm font-bold text-blue-700">مرحلة جديدة — رقم {rules.length + 1}</span>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-slate-600">اسم / مسمى المرحلة <span className="text-red-500">*</span></Label>
+                <Input
+                  value={newStage.label}
+                  onChange={e => setNewStage(p => ({ ...p, label: e.target.value }))}
+                  className="text-right"
+                  placeholder="مثال: مراجعة قانونية"
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-slate-600">
+                  اللون —{" "}
+                  <span style={{ color: hexForColor(newStage.color) }} className="font-medium">
+                    {COLOR_PALETTE.find(c => c.value === newStage.color)?.label}
+                  </span>
+                </Label>
+                <ColorPicker value={newStage.color} onChange={v => setNewStage(p => ({ ...p, color: v }))} />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-slate-600">وصف المرحلة</Label>
+                <Input
+                  value={newStage.description}
+                  onChange={e => setNewStage(p => ({ ...p, description: e.target.value }))}
+                  className="text-right"
+                  placeholder="ما الذي يحدث في هذه المرحلة؟"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-slate-600">شرط الانتقال</Label>
+                <Input
+                  value={newStage.trigger}
+                  onChange={e => setNewStage(p => ({ ...p, trigger: e.target.value }))}
+                  className="text-right"
+                  placeholder="ما الذي يجب تنفيذه للانتقال لهذه المرحلة؟"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <Button
+                  onClick={handleAddStage}
+                  disabled={!newStage.label.trim()}
+                  className="bg-blue-600 hover:bg-blue-700 gap-1"
+                >
+                  <Plus className="h-4 w-4" />
+                  إضافة المرحلة
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => { setAddingStage(false); setNewStage({ ...EMPTY_STAGE }); }}
+                >
+                  إلغاء
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <p className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
+          <strong>ملاحظة:</strong> بعد الحفظ، تنعكس المسميات والألوان في لوحة التحكم وجدول الطلبات. يُنصح باستخدام "إعادة الضبط" إذا أردت العودة للإعدادات الأصلية.
+        </p>
       </div>
 
       {/* ── Divider ── */}
@@ -160,7 +352,7 @@ export function StageSettings() {
 
       {/* ── Section 2: Supplier Categories ── */}
       <div className="space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
               <Tags className="h-6 w-6 text-orange-500" />
@@ -176,13 +368,12 @@ export function StageSettings() {
               استعادة الافتراضي
             </Button>
             <Button size="sm" onClick={handleSaveCats} className="bg-orange-600 hover:bg-orange-700 gap-2">
-              {catsSaved ? <CheckCircle className="h-4 w-4 text-emerald-200" /> : null}
+              {catsSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
               {catsSaved ? "تم الحفظ" : "حفظ الفئات"}
             </Button>
           </div>
         </div>
 
-        {/* Current categories */}
         <Card className="shadow-sm">
           <CardContent className="pt-4 pb-4">
             <div className="flex flex-wrap gap-2">
@@ -209,7 +400,6 @@ export function StageSettings() {
           </CardContent>
         </Card>
 
-        {/* Add new category */}
         <div className="flex gap-2 items-end">
           <div className="flex-1 space-y-1">
             <Label className="text-sm font-medium">إضافة فئة جديدة</Label>
@@ -235,10 +425,6 @@ export function StageSettings() {
         {newCat.trim() && cats.includes(newCat.trim()) && (
           <p className="text-xs text-red-500">هذه الفئة موجودة بالفعل</p>
         )}
-
-        <p className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
-          <strong>تذكير:</strong> بعد حفظ الفئات، ستظهر التغييرات مباشرة عند إضافة مورد جديد أو تعديل مورد موجود.
-        </p>
       </div>
 
       {saved && (
