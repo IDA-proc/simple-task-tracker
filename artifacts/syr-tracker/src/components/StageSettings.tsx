@@ -198,22 +198,23 @@ export function StageSettings() {
     setTimeout(() => setCatsSaved(false), 2000);
   };
 
-  // Proc status handlers
+  // Proc status handlers — auto-save on every change
   const handleAddProcSt = () => {
     const t = newProcSt.trim();
     if (!t || procStatuses.includes(t)) return;
-    setProcStatuses(prev => [...prev, t]);
+    const next = [...procStatuses, t];
+    setProcStatuses(next);
+    saveProcStatuses(next);
     setNewProcSt("");
-    setProcStSaved(false);
+    setProcStSaved(true);
+    setTimeout(() => setProcStSaved(false), 2000);
   };
   const handleDeleteProcSt = (s: string) => {
-    setProcStatuses(prev => prev.filter(x => x !== s));
-    setProcStSaved(false);
-  };
-  const handleSaveProcSt = () => {
-    saveProcStatuses(procStatuses);
+    const next = procStatuses.filter(x => x !== s);
+    setProcStatuses(next);
+    saveProcStatuses(next);
     setProcStSaved(true);
-    setTimeout(() => setProcStSaved(false), 3000);
+    setTimeout(() => setProcStSaved(false), 2000);
   };
   const handleResetProcSt = () => {
     setProcStatuses([...DEFAULT_PROC_STATUSES]);
@@ -222,22 +223,23 @@ export function StageSettings() {
     setTimeout(() => setProcStSaved(false), 2000);
   };
 
-  // Fin status handlers
+  // Fin status handlers — auto-save on every change
   const handleAddFinSt = () => {
     const t = newFinSt.trim();
     if (!t || finStatuses.includes(t)) return;
-    setFinStatuses(prev => [...prev, t]);
+    const next = [...finStatuses, t];
+    setFinStatuses(next);
+    saveFinStatuses(next);
     setNewFinSt("");
-    setFinStSaved(false);
+    setFinStSaved(true);
+    setTimeout(() => setFinStSaved(false), 2000);
   };
   const handleDeleteFinSt = (s: string) => {
-    setFinStatuses(prev => prev.filter(x => x !== s));
-    setFinStSaved(false);
-  };
-  const handleSaveFinSt = () => {
-    saveFinStatuses(finStatuses);
+    const next = finStatuses.filter(x => x !== s);
+    setFinStatuses(next);
+    saveFinStatuses(next);
     setFinStSaved(true);
-    setTimeout(() => setFinStSaved(false), 3000);
+    setTimeout(() => setFinStSaved(false), 2000);
   };
   const handleResetFinSt = () => {
     setFinStatuses([...DEFAULT_FIN_STATUSES]);
@@ -601,14 +603,16 @@ export function StageSettings() {
                 قائمة الحالات التي تظهر في عمود "الحالة" وعند تعديل الطلبات — أضف حالات جديدة أو احذف القديمة
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-3">
+              {procStSaved && (
+                <span className="flex items-center gap-1 text-emerald-600 text-sm font-medium animate-pulse">
+                  <CheckCircle className="h-4 w-4" />
+                  تم الحفظ تلقائياً
+                </span>
+              )}
               <Button variant="outline" size="sm" onClick={handleResetProcSt} className="gap-1 text-sm">
                 <RotateCcw className="h-3.5 w-3.5" />
                 استعادة الافتراضي
-              </Button>
-              <Button size="sm" onClick={handleSaveProcSt} className="bg-orange-600 hover:bg-orange-700 gap-2">
-                {procStSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
-                {procStSaved ? "تم الحفظ" : "حفظ الحالات"}
               </Button>
             </div>
           </div>
@@ -679,14 +683,16 @@ export function StageSettings() {
                 حالات الدفع والملف المالي — أي حالة تحتوي على كلمة "كاش" أو "cash" ستُصنَّف تلقائياً كـ "محجوب نقداً"
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-3">
+              {finStSaved && (
+                <span className="flex items-center gap-1 text-emerald-600 text-sm font-medium animate-pulse">
+                  <CheckCircle className="h-4 w-4" />
+                  تم الحفظ تلقائياً
+                </span>
+              )}
               <Button variant="outline" size="sm" onClick={handleResetFinSt} className="gap-1 text-sm">
                 <RotateCcw className="h-3.5 w-3.5" />
                 استعادة الافتراضي
-              </Button>
-              <Button size="sm" onClick={handleSaveFinSt} className="bg-purple-600 hover:bg-purple-700 gap-2">
-                {finStSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
-                {finStSaved ? "تم الحفظ" : "حفظ الحالات"}
               </Button>
             </div>
           </div>
