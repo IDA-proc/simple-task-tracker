@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import {
   Edit, Eye, Search, X, AlertTriangle, UserCircle,
   ChevronUp, ChevronDown, ChevronsUpDown, Filter, Download, SlidersHorizontal,
-  TrendingUp, Calendar,
+  TrendingUp, Calendar, ShieldCheck,
 } from "lucide-react";
 
 export interface BudgetOverrunInfo {
@@ -513,6 +513,13 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                       {late && <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" title="متأخر عن موعد التسليم" />}
                       {pr.id}
                     </div>
+                    {/* Signature path indicator */}
+                    {pr.signatures && pr.signatures.length > 0 && pr.issuanceStatus === 'submitted' && (
+                      <div className="flex items-center gap-0.5 mt-0.5" title={`موقَّع من ${pr.signatures.length} موقِّع`}>
+                        <ShieldCheck className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <span className="text-[10px] text-emerald-600 font-normal font-sans">موقَّع</span>
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-slate-500 whitespace-nowrap">{pr.date}</TableCell>
                   <TableCell>

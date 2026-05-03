@@ -95,10 +95,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     return withoutIssuanceDrafts.filter(p => stageFilter(p.stage));
   }, [state.prs, activeTab]);
 
-  // Compute budget overrun: sum all PR estCosts per donor+code vs what's available
+  // Compute budget overrun: only count PRs that are actually committed (not drafts)
   const budgetOverrun = useMemo(() => {
     const committed: Record<string, number> = {};
     for (const pr of state.prs) {
+      // Exclude drafts and PRs pending signatures — they aren't committed yet
+      if (pr.issuanceStatus === 'draft' || pr.issuanceStatus === 'pending_signatures') continue;
       const key = `${pr.donor}||${pr.code}`;
       committed[key] = (committed[key] ?? 0) + pr.estCost;
     }
@@ -157,6 +159,10 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const now = nowTimestamp();
     const newPR: PR = {
       ...cleanData, id, stage: 1,
+      // Direct-path PRs are immediately "submitted" — no signature chain required
+      issuanceStatus: 'submitted',
+      createdBy:  user?.id,
+      submittedAt: now,
       history: [{
         id: Math.random().toString(36).slice(2, 9),
         time: now,
