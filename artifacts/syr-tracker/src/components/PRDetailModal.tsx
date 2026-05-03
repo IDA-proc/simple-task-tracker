@@ -165,7 +165,7 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
 
   const [comment, setComment] = useState("");
 
-  const handlePrint = () => printPR(pr, stageRules, suppliers);
+  const handlePrint = () => printPR(pr, stageRules, suppliers, thresholds);
 
   const handleComment = () => {
     const text = comment.trim();

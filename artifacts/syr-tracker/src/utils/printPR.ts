@@ -1,4 +1,4 @@
-import { PR, Supplier, StageRule } from "@/data/initialData";
+import { PR, Supplier, StageRule, ProcurementThreshold, Signatory } from "@/data/initialData";
 
 function row(label: string, value?: string | number) {
   if (!value && value !== 0) return "";
@@ -30,14 +30,66 @@ function stageBar(stageRules: StageRule[], currentStage: number) {
   }).join('<div class="stage-arrow">›</div>');
 }
 
-export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) {
+const ROLE_AR: Record<string, string> = {
+  Management: "الإدارة", Programs: "البرامج", Procurement: "المشتريات",
+  Logistics: "اللوجستيك", Finance: "المالية", Admin: "مدير النظام",
+};
+
+const ROLE_COLOR: Record<string, string> = {
+  Management: "#7c3aed", Programs: "#1d4ed8", Procurement: "#c2410c",
+  Logistics: "#065f46", Finance: "#6b21a8", Admin: "#0f172a",
+};
+
+const ROLE_BG: Record<string, string> = {
+  Management: "#ede9fe", Programs: "#eff6ff", Procurement: "#fff7ed",
+  Logistics: "#f0fdf4", Finance: "#faf5ff", Admin: "#f1f5f9",
+};
+
+function signatoryBlock(signatories: Signatory[]) {
+  if (signatories.length === 0) return "";
+  const boxes = signatories.map((s, idx) => {
+    const roleAr  = ROLE_AR[s.role]  ?? s.role;
+    const roleCol = ROLE_COLOR[s.role] ?? "#475569";
+    const roleBg  = ROLE_BG[s.role]   ?? "#f8fafc";
+    return `
+      <div class="sig-box">
+        <div class="sig-num">${idx + 1}</div>
+        <div class="sig-dept" style="color:${roleCol};background:${roleBg}">${roleAr}</div>
+        <div class="sig-name">${s.name}</div>
+        <div class="sig-title" style="color:#94a3b8">${s.department}</div>
+        <div class="sig-area">
+          <div class="sig-line"></div>
+          <div class="sig-caption">التوقيع</div>
+          <div class="sig-line sig-line-short"></div>
+          <div class="sig-caption">التاريخ</div>
+        </div>
+      </div>`;
+  }).join("");
+
+  return `
+  <div class="sig-section">
+    <div class="sig-header">
+      <span class="sig-icon">✍</span>
+      سلسلة التوقيع والاعتماد
+    </div>
+    <div class="sig-row">
+      ${boxes}
+    </div>
+    <p class="sig-note">يُعتمد هذا الطلب بعد اكتمال توقيعات جميع الأطراف المذكورة أعلاه</p>
+  </div>`;
+}
+
+export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], thresholds?: ProcurementThreshold[]) {
   const stageRule   = stageRules.find(r => r.stage === pr.stage);
   const supplier    = suppliers.find(s => s.name === pr.supplier);
   const maxStage    = stageRules[stageRules.length - 1]?.stage ?? 6;
   const isOverdue   = pr.stage < maxStage && !pr.actualDel && pr.reqDelivery && new Date(pr.reqDelivery) < new Date();
   const printDate   = new Date().toLocaleDateString("ar-SY", { year: "numeric", month: "long", day: "numeric" });
 
-  // Color palette per stage (for progress bar)
+  // Resolve signatories from threshold
+  const matchedThreshold = thresholds?.find(t => t.name === pr.procurementMethod);
+  const signatories: Signatory[] = matchedThreshold?.signatories ?? [];
+
   const stageColors: Record<string, string> = {
     "bg-slate-400":  "#94a3b8",
     "bg-blue-500":   "#3b82f6",
@@ -90,9 +142,7 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       color: #64748b;
       margin-top: 2px;
     }
-    .pr-id-block {
-      text-align: left;
-    }
+    .pr-id-block { text-align: left; }
     .pr-id {
       font-size: 22px;
       font-weight: 700;
@@ -100,17 +150,10 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       font-family: monospace;
       letter-spacing: 1px;
     }
-    .pr-date {
-      font-size: 10px;
-      color: #64748b;
-      margin-top: 2px;
-    }
-    .print-date {
-      font-size: 9px;
-      color: #94a3b8;
-    }
+    .pr-date { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .print-date { font-size: 9px; color: #94a3b8; }
 
-    /* Status badges */
+    /* Badges */
     .badges {
       display: flex;
       gap: 8px;
@@ -127,20 +170,10 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       padding: 3px 10px;
       border-radius: 20px;
     }
-    .badge-stage {
-      background: ${stageColor};
-      color: #fff;
-    }
-    .badge-overdue {
-      background: #fee2e2;
-      color: #b91c1c;
-      border: 1px solid #fca5a5;
-    }
-    .badge-done {
-      background: #d1fae5;
-      color: #065f46;
-      border: 1px solid #6ee7b7;
-    }
+    .badge-stage    { background: ${stageColor}; color: #fff; }
+    .badge-method   { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+    .badge-overdue  { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .badge-done     { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
 
     /* Stage timeline */
     .timeline-title {
@@ -166,26 +199,12 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       font-size: 8.5px;
       color: #94a3b8;
     }
-    .stage-step.done {
-      border-color: ${stageColor};
-      color: #1e293b;
-    }
-    .stage-step.active {
-      background: #f8fafc;
-    }
-    .stage-num {
-      font-size: 10px;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
+    .stage-step.done  { border-color: ${stageColor}; color: #1e293b; }
+    .stage-step.active { background: #f8fafc; }
+    .stage-num { font-size: 10px; font-weight: 700; margin-bottom: 2px; }
     .stage-step.done .stage-num { color: ${stageColor}; }
     .stage-label { font-size: 7.5px; line-height: 1.2; }
-    .stage-arrow {
-      color: #cbd5e1;
-      font-size: 14px;
-      padding: 0 1px;
-      flex-shrink: 0;
-    }
+    .stage-arrow { color: #cbd5e1; font-size: 14px; padding: 0 1px; flex-shrink: 0; }
 
     /* Sections */
     .section {
@@ -201,61 +220,121 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       padding: 5px 10px;
       letter-spacing: 0.5px;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
+    table { width: 100%; border-collapse: collapse; }
     tr:nth-child(even) { background: #f8fafc; }
     td {
       padding: 5px 10px;
       vertical-align: top;
       border-bottom: 1px solid #f1f5f9;
     }
-    td.label {
-      width: 38%;
-      color: #64748b;
-      font-weight: 500;
-      font-size: 10px;
-    }
-    td.value {
-      color: #0f172a;
-      font-weight: 600;
-      font-size: 11px;
-    }
+    td.label { width: 38%; color: #64748b; font-weight: 500; font-size: 10px; }
+    td.value  { color: #0f172a; font-weight: 600; font-size: 11px; }
 
     /* Two-column layout */
-    .two-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
     /* Responsible persons */
-    .persons-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      padding: 10px;
-    }
-    .person-card {
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 10px;
-    }
-    .person-dept {
-      font-size: 9px;
-      font-weight: 600;
-      opacity: 0.6;
-      margin-bottom: 2px;
-    }
-    .person-name {
-      font-weight: 700;
-      font-size: 11px;
-    }
+    .persons-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
+    .person-card { border-radius: 6px; padding: 6px 10px; font-size: 10px; }
+    .person-dept { font-size: 9px; font-weight: 600; opacity: 0.6; margin-bottom: 2px; }
+    .person-name { font-weight: 700; font-size: 11px; }
     .person-programs    { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
     .person-procurement { background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c; }
     .person-logistics   { background: #f0fdf4; border: 1px solid #bbf7d0; color: #065f46; }
     .person-finance     { background: #faf5ff; border: 1px solid #e9d5ff; color: #7e22ce; }
+
+    /* ── Signatory chain ── */
+    .sig-section {
+      margin-top: 24px;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+    .sig-header {
+      background: #0f172a;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 8px 14px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sig-icon { font-size: 14px; }
+    .sig-row {
+      display: flex;
+      gap: 0;
+      padding: 0;
+    }
+    .sig-box {
+      flex: 1;
+      padding: 14px 12px 12px;
+      border-left: 1px solid #e2e8f0;
+      text-align: center;
+      position: relative;
+    }
+    .sig-box:last-child { border-left: none; }
+    .sig-num {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sig-dept {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      border: 1px solid currentColor;
+    }
+    .sig-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .sig-title {
+      font-size: 9px;
+      margin-bottom: 14px;
+    }
+    .sig-area {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: stretch;
+    }
+    .sig-line {
+      border-bottom: 1.5px solid #0f172a;
+      height: 28px;
+      width: 100%;
+    }
+    .sig-line-short { height: 20px; }
+    .sig-caption {
+      font-size: 8px;
+      color: #94a3b8;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .sig-note {
+      font-size: 9px;
+      color: #94a3b8;
+      text-align: center;
+      padding: 6px 12px 8px;
+      border-top: 1px solid #e2e8f0;
+    }
 
     /* Footer */
     .footer {
@@ -312,6 +391,7 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
   <!-- Badges -->
   <div class="badges">
     <span class="badge badge-stage">مرحلة ${pr.stage} — ${stageRule?.label ?? ""}</span>
+    ${pr.procurementMethod ? `<span class="badge badge-method">📋 ${pr.procurementMethod}</span>` : ""}
     ${isOverdue ? '<span class="badge badge-overdue">⚠ متأخر عن موعد التسليم</span>' : ""}
     ${pr.stage === maxStage ? '<span class="badge badge-done">✓ مكتمل ومدفوع</span>' : ""}
   </div>
@@ -354,6 +434,7 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
       row("فئة المورد", supplier?.category)
     )}
     ${section("المشتريات", "#f97316",
+      row("عتبة الشراء", pr.procurementMethod) +
       row("استلام الطلب", pr.prReceived) +
       row("إعداد CBA / PO", pr.cbaPO) +
       row("اعتماد CBA", pr.cbaOK) +
@@ -381,9 +462,12 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
     </div>
   </div>` : ""}
 
+  <!-- Signatory Chain -->
+  ${signatories.length > 0 ? signatoryBlock(signatories) : ""}
+
   <!-- Footer -->
   <div class="footer">
-    <span>SYR Procurement Tracker — وثيقة داخلية</span>
+    <span>SYR Procurement Tracker — وثيقة داخلية سرية</span>
     <span>${pr.id} · طُبع بتاريخ ${printDate}</span>
   </div>
 
@@ -393,7 +477,7 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[]) 
 </body>
 </html>`;
 
-  const win = window.open("", "_blank", "width=900,height=700");
+  const win = window.open("", "_blank", "width=900,height=750");
   if (win) {
     win.document.write(html);
     win.document.close();
