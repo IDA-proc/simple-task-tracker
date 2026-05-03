@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PR, Supplier } from "@/data/initialData";
+import { PR, Supplier, loadDeptStaff } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,8 +57,38 @@ function SectionHeader({ title, role }: { title: string; role: string }) {
   );
 }
 
+function StaffSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | undefined;
+  options: string[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs">{label}</Label>
+      <Select value={value || ""} onValueChange={onChange}>
+        <SelectTrigger dir="rtl">
+          <SelectValue placeholder="اختر الموظف المسؤول" />
+        </SelectTrigger>
+        <SelectContent dir="rtl">
+          <SelectItem value="_none">— بدون —</SelectItem>
+          {options.map(name => (
+            <SelectItem key={name} value={name}>{name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: EditPRModalProps) {
   const [formData, setFormData] = useState<Partial<PR>>({ ...pr });
+  const staff = loadDeptStaff();
 
   const handle = (field: keyof PR, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -92,7 +122,7 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto" dir="rtl">
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold">
             تحديث الطلب{" "}
@@ -116,6 +146,7 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
 
+          {/* ── Programs ── */}
           {showPrograms && pr.stage === 1 && (
             <div className={`border ${ROLE_SECTION_COLORS.Programs.border} rounded-lg p-4`}>
               <SectionHeader title="بيانات البرامج" role="Programs" />
@@ -124,6 +155,12 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   <Label className="text-xs">مقدم الطلب</Label>
                   <Input value={formData.requestor || ""} onChange={e => handle("requestor", e.target.value)} />
                 </div>
+                <StaffSelect
+                  label="الموظف المسؤول — البرامج"
+                  value={formData.personPrograms}
+                  options={staff.programs}
+                  onChange={v => handle("personPrograms", v === "_none" ? "" : v)}
+                />
                 <div className="space-y-1.5">
                   <Label className="text-xs">التكلفة التقديرية ($)</Label>
                   <Input type="number" value={formData.estCost || ""} onChange={e => handle("estCost", Number(e.target.value))} />
@@ -140,6 +177,7 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
             </div>
           )}
 
+          {/* ── Procurement ── */}
           {showProcurement && (
             <div className={`border ${ROLE_SECTION_COLORS.Procurement.border} rounded-lg p-4`}>
               <SectionHeader title="بيانات المشتريات" role="Procurement" />
@@ -156,10 +194,12 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   <Label className="text-xs">تاريخ اعتماد CBA</Label>
                   <Input type="date" value={toDateInputValue(formData.cbaOK)} onChange={e => handle("cbaOK", e.target.value)} />
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">المسؤول</Label>
-                  <Input value={formData.person || ""} onChange={e => handle("person", e.target.value)} placeholder="اسم المسؤول" />
-                </div>
+                <StaffSelect
+                  label="الموظف المسؤول — المشتريات"
+                  value={formData.personProcurement}
+                  options={staff.procurement}
+                  onChange={v => handle("personProcurement", v === "_none" ? "" : v)}
+                />
                 <div className="space-y-1.5">
                   <Label className="text-xs">المورد</Label>
                   <Select value={formData.supplier || ""} onValueChange={v => handle("supplier", v)}>
@@ -199,6 +239,7 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
             </div>
           )}
 
+          {/* ── Logistics ── */}
           {showLogistics && (
             <div className={`border ${ROLE_SECTION_COLORS.Logistics.border} rounded-lg p-4`}>
               <SectionHeader title="بيانات اللوجستيك" role="Logistics" />
@@ -211,10 +252,17 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   <Label className="text-xs">تاريخ الاستلام الفعلي</Label>
                   <Input type="date" value={toDateInputValue(formData.actualDel)} onChange={e => handle("actualDel", e.target.value)} />
                 </div>
+                <StaffSelect
+                  label="الموظف المسؤول — اللوجستيك"
+                  value={formData.personLogistics}
+                  options={staff.logistics}
+                  onChange={v => handle("personLogistics", v === "_none" ? "" : v)}
+                />
               </div>
             </div>
           )}
 
+          {/* ── Finance ── */}
           {showFinance && (
             <div className={`border ${ROLE_SECTION_COLORS.Finance.border} rounded-lg p-4`}>
               <SectionHeader title="بيانات المالية" role="Finance" />
@@ -227,6 +275,12 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   <Label className="text-xs">تاريخ استلام المالية للملف</Label>
                   <Input type="date" value={toDateInputValue(formData.finRec)} onChange={e => handle("finRec", e.target.value)} />
                 </div>
+                <StaffSelect
+                  label="الموظف المسؤول — المالية"
+                  value={formData.personFinance}
+                  options={staff.finance}
+                  onChange={v => handle("personFinance", v === "_none" ? "" : v)}
+                />
                 <div className="space-y-1.5 col-span-2">
                   <Label className="text-xs font-semibold text-purple-700">تاريخ الدفع — يُغلق الطلب ويُحدّث الميزانية</Label>
                   <Input type="date" value={toDateInputValue(formData.payDate)} onChange={e => handle("payDate", e.target.value)} className="border-purple-200 focus:border-purple-400 font-mono" />

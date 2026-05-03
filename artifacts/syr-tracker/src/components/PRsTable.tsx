@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
-import { PR } from "@/data/initialData";
+import { PR, loadStageRules } from "@/data/initialData";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Edit, Eye, Search, X, AlertTriangle } from "lucide-react";
+import { Edit, Eye, Search, X, AlertTriangle, UserCircle } from "lucide-react";
 
 interface PRsTableProps {
   prs: PR[];
@@ -12,7 +12,6 @@ interface PRsTableProps {
   onEdit?: (pr: PR) => void;
 }
 
-const STAGE_LABELS = ["إنشاء", "استلام", "إعداد PO", "قيد التسليم", "تم التسليم", "مكتمل"];
 const STAGE_COLORS: Record<number, string> = {
   1: "bg-slate-100 text-slate-700 border-slate-300",
   2: "bg-blue-100 text-blue-800 border-blue-200",
@@ -20,6 +19,17 @@ const STAGE_COLORS: Record<number, string> = {
   4: "bg-orange-100 text-orange-800 border-orange-200",
   5: "bg-purple-100 text-purple-800 border-purple-200",
   6: "bg-emerald-100 text-emerald-800 border-emerald-200",
+};
+
+const DEPT_COLORS: Record<string, string> = {
+  programs:    "bg-blue-50 text-blue-700 border-blue-200",
+  procurement: "bg-orange-50 text-orange-700 border-orange-200",
+  logistics:   "bg-emerald-50 text-emerald-700 border-emerald-200",
+  finance:     "bg-purple-50 text-purple-700 border-purple-200",
+};
+
+const DEPT_LABELS: Record<string, string> = {
+  programs: "بر", procurement: "مش", logistics: "لو", finance: "ما",
 };
 
 function canEdit(userRole: string, pr: PR): boolean {
@@ -37,11 +47,21 @@ function isOverdue(pr: PR): boolean {
   return new Date(pr.reqDelivery) < new Date();
 }
 
+function PersonBadge({ name, dept }: { name: string; dept: string }) {
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded border font-medium ${DEPT_COLORS[dept]}`}>
+      <span className="font-bold opacity-60">{DEPT_LABELS[dept]}</span>
+      <span>{name}</span>
+    </span>
+  );
+}
+
 export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
   const [search, setSearch] = useState("");
   const [filterDonor, setFilterDonor] = useState("الكل");
   const [filterStage, setFilterStage] = useState("الكل");
 
+  const stageRules = loadStageRules();
   const donors = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.donor)))], [prs]);
 
   const filtered = useMemo(() => {
@@ -53,7 +73,11 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
         pr.desc.toLowerCase().includes(q) ||
         pr.requestor.toLowerCase().includes(q) ||
         pr.center.toLowerCase().includes(q) ||
-        (pr.supplier || "").toLowerCase().includes(q)
+        (pr.supplier || "").toLowerCase().includes(q) ||
+        (pr.personPrograms || "").toLowerCase().includes(q) ||
+        (pr.personProcurement || "").toLowerCase().includes(q) ||
+        (pr.personLogistics || "").toLowerCase().includes(q) ||
+        (pr.personFinance || "").toLowerCase().includes(q)
       );
     }
     if (filterDonor !== "الكل") list = list.filter(pr => pr.donor === filterDonor);
@@ -63,13 +87,16 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
 
   const overdueCount = prs.filter(isOverdue).length;
 
+  const stageLabel = (stage: number) =>
+    stageRules.find(r => r.stage === stage)?.label ?? `مرحلة ${stage}`;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
           <Input
-            placeholder="بحث بالرقم، الوصف، المورد..."
+            placeholder="بحث بالرقم، الوصف، المورد، الموظف..."
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pr-9 text-right"
@@ -96,7 +123,7 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
           data-testid="select-filter-stage"
         >
           <option value="الكل">كل المراحل</option>
-          {[1,2,3,4,5,6].map(s => <option key={s} value={s}>المرحلة {s} — {STAGE_LABELS[s-1]}</option>)}
+          {stageRules.map(r => <option key={r.stage} value={r.stage}>المرحلة {r.stage} — {r.label}</option>)}
         </select>
         <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500">
           <span className="font-mono font-bold text-slate-700">{filtered.length}</span> طلب
@@ -119,6 +146,9 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الوصف</TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">التكلفة</TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">المرحلة</TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">
+                <span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span>
+              </TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الحالة</TableHead>
               <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-16">تعديل</TableHead>
             </TableRow>
@@ -126,6 +156,8 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
           <TableBody>
             {filtered.map(pr => {
               const late = isOverdue(pr);
+              const stageColor = STAGE_COLORS[pr.stage] ?? "bg-slate-100 text-slate-700 border-slate-300";
+              const hasPersons = pr.personPrograms || pr.personProcurement || pr.personLogistics || pr.personFinance;
               return (
                 <TableRow
                   key={pr.id}
@@ -145,7 +177,7 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                       <span className="text-xs text-slate-400 font-mono">{pr.code}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-[200px]">
+                  <TableCell className="max-w-[180px]">
                     <p className="text-sm text-slate-700 truncate" title={pr.desc}>{pr.desc}</p>
                     {pr.center && <p className="text-xs text-slate-400 mt-0.5">{pr.area} — {pr.center}</p>}
                   </TableCell>
@@ -156,11 +188,26 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={`${STAGE_COLORS[pr.stage]} border text-xs whitespace-nowrap font-semibold`}>
-                      {pr.stage} · {STAGE_LABELS[pr.stage - 1]}
+                    <Badge variant="outline" className={`${stageColor} border text-xs whitespace-nowrap font-semibold`}>
+                      {pr.stage} · {stageLabel(pr.stage)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="max-w-[160px]">
+
+                  {/* Responsible persons */}
+                  <TableCell className="min-w-[140px]">
+                    {hasPersons ? (
+                      <div className="flex flex-col gap-1">
+                        {pr.personPrograms    && <PersonBadge name={pr.personPrograms}    dept="programs" />}
+                        {pr.personProcurement && <PersonBadge name={pr.personProcurement} dept="procurement" />}
+                        {pr.personLogistics   && <PersonBadge name={pr.personLogistics}   dept="logistics" />}
+                        {pr.personFinance     && <PersonBadge name={pr.personFinance}     dept="finance" />}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-300">—</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell className="max-w-[140px]">
                     {pr.procSt && (
                       <p className="text-xs text-slate-600 truncate font-medium" title={pr.procSt}>{pr.procSt}</p>
                     )}
@@ -187,7 +234,7 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
             })}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="h-32 text-center text-slate-400 text-sm">
+                <TableCell colSpan={9} className="h-32 text-center text-slate-400 text-sm">
                   {search || filterDonor !== "الكل" || filterStage !== "الكل"
                     ? "لا توجد نتائج مطابقة للبحث"
                     : "لا يوجد طلبات متاحة"}

@@ -23,6 +23,44 @@ export interface PR {
   finRec?: string;
   payDate?: string;
   stage: number;
+  // Responsible persons per department
+  personPrograms?: string;
+  personProcurement?: string;
+  personLogistics?: string;
+  personFinance?: string;
+}
+
+// ─── Staff per department ──────────────────────────────────────────────────────
+
+const STAFF_KEY = "syr_dept_staff_v1";
+
+export interface DeptStaff {
+  programs:    string[];
+  procurement: string[];
+  logistics:   string[];
+  finance:     string[];
+}
+
+export const DEFAULT_DEPT_STAFF: DeptStaff = {
+  programs:    ["أحمد حسن", "لينا خليل", "عمر فاضل", "رانيا موسى"],
+  procurement: ["سارة أحمد", "محمود ناصر", "طارق سيد"],
+  logistics:   ["هنا دياب", "كريم سليم", "نور الدين"],
+  finance:     ["فرح عدنان", "خالد محمود", "ميسم حمدان"],
+};
+
+export function loadDeptStaff(): DeptStaff {
+  try {
+    const s = localStorage.getItem(STAFF_KEY);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (parsed && typeof parsed === "object") return { ...DEFAULT_DEPT_STAFF, ...parsed };
+    }
+  } catch { /* ignore */ }
+  return { ...DEFAULT_DEPT_STAFF };
+}
+
+export function saveDeptStaff(staff: DeptStaff): void {
+  localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
 }
 
 export interface BudgetLine {

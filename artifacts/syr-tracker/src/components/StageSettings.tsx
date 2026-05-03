@@ -1,11 +1,15 @@
 import { useState, useRef } from "react";
-import { STAGE_RULES, StageRule, loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES } from "@/data/initialData";
+import {
+  STAGE_RULES, StageRule,
+  loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES,
+  DeptStaff, loadDeptStaff, saveDeptStaff, DEFAULT_DEPT_STAFF,
+} from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
 
@@ -83,6 +87,13 @@ export function StageSettings() {
   const [cats, setCats] = useState<string[]>(loadSupplierCategories);
   const [newCat, setNewCat] = useState("");
   const [catsSaved, setCatsSaved] = useState(false);
+
+  // Staff per department state
+  const [staff, setStaff] = useState<DeptStaff>(loadDeptStaff);
+  const [staffSaved, setStaffSaved] = useState(false);
+  const [newStaffName, setNewStaffName] = useState<Record<keyof DeptStaff, string>>({
+    programs: "", procurement: "", logistics: "", finance: "",
+  });
 
   const updateRule = (idx: number, field: keyof StageRule, value: string) => {
     setRules(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
@@ -174,6 +185,33 @@ export function StageSettings() {
     saveSupplierCategories(DEFAULT_SUPPLIER_CATEGORIES);
     setCatsSaved(true);
     setTimeout(() => setCatsSaved(false), 2000);
+  };
+
+  // Staff handlers
+  const handleAddStaffName = (dept: keyof DeptStaff) => {
+    const name = newStaffName[dept].trim();
+    if (!name || staff[dept].includes(name)) return;
+    setStaff(prev => ({ ...prev, [dept]: [...prev[dept], name] }));
+    setNewStaffName(prev => ({ ...prev, [dept]: "" }));
+    setStaffSaved(false);
+  };
+
+  const handleDeleteStaffName = (dept: keyof DeptStaff, name: string) => {
+    setStaff(prev => ({ ...prev, [dept]: prev[dept].filter(n => n !== name) }));
+    setStaffSaved(false);
+  };
+
+  const handleSaveStaff = () => {
+    saveDeptStaff(staff);
+    setStaffSaved(true);
+    setTimeout(() => setStaffSaved(false), 3000);
+  };
+
+  const handleResetStaff = () => {
+    setStaff({ ...DEFAULT_DEPT_STAFF });
+    saveDeptStaff(DEFAULT_DEPT_STAFF);
+    setStaffSaved(true);
+    setTimeout(() => setStaffSaved(false), 2000);
   };
 
   const hexForColor = (cls: string) => COLOR_PALETTE.find(c => c.value === cls)?.hex ?? "#94a3b8";
@@ -484,6 +522,103 @@ export function StageSettings() {
         {newCat.trim() && cats.includes(newCat.trim()) && (
           <p className="text-xs text-red-500">هذه الفئة موجودة بالفعل</p>
         )}
+      </div>
+
+      {/* ── Divider ── */}
+      <div className="border-t border-slate-200" />
+
+      {/* ── Section 3: Staff per Department ── */}
+      <div className="space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+              <Users className="h-6 w-6 text-blue-500" />
+              موظفو الأقسام
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              الأسماء المضافة هنا تظهر كقوائم منسدلة عند تحديث كل طلب — حدّد الموظف المسؤول في كل قسم
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={handleResetStaff} className="gap-1 text-sm">
+              <RotateCcw className="h-3.5 w-3.5" />
+              استعادة الافتراضي
+            </Button>
+            <Button size="sm" onClick={handleSaveStaff} className="bg-blue-600 hover:bg-blue-700 gap-2">
+              {staffSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
+              {staffSaved ? "تم الحفظ" : "حفظ القوائم"}
+            </Button>
+          </div>
+        </div>
+
+        {(
+          [
+            { key: "programs"    as const, label: "البرامج",     color: "blue",    dotColor: "bg-blue-500",    badgeColor: "bg-blue-50 border-blue-200 text-blue-800",    inputFocus: "focus:ring-blue-200"   },
+            { key: "procurement" as const, label: "المشتريات",   color: "orange",  dotColor: "bg-orange-500",  badgeColor: "bg-orange-50 border-orange-200 text-orange-800",  inputFocus: "focus:ring-orange-200" },
+            { key: "logistics"   as const, label: "اللوجستيك",   color: "emerald", dotColor: "bg-emerald-500", badgeColor: "bg-emerald-50 border-emerald-200 text-emerald-800", inputFocus: "focus:ring-emerald-200" },
+            { key: "finance"     as const, label: "المالية",      color: "purple",  dotColor: "bg-purple-500",  badgeColor: "bg-purple-50 border-purple-200 text-purple-800",  inputFocus: "focus:ring-purple-200" },
+          ]
+        ).map(dept => (
+          <Card key={dept.key} className="shadow-sm border border-slate-200">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <div className={`flex items-center gap-2 font-bold text-sm text-${dept.color}-800`}>
+                <span className={`w-2.5 h-2.5 rounded-full ${dept.dotColor}`} />
+                قسم {dept.label}
+                <Badge variant="outline" className="text-xs mr-auto font-normal text-slate-500">
+                  {staff[dept.key].length} موظف
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="px-5 pb-4 space-y-3">
+              {/* Name chips */}
+              <div className="flex flex-wrap gap-2 min-h-[36px]">
+                {staff[dept.key].map(name => (
+                  <div
+                    key={name}
+                    className={`flex items-center gap-1.5 border rounded-full px-3 py-1 text-sm group ${dept.badgeColor}`}
+                  >
+                    <span>{name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteStaffName(dept.key, name)}
+                      className="opacity-50 hover:opacity-100 hover:text-red-600 transition-colors"
+                      title="حذف"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                {staff[dept.key].length === 0 && (
+                  <p className="text-sm text-slate-400 italic self-center">لا يوجد موظفون — أضف اسماً أدناه</p>
+                )}
+              </div>
+
+              {/* Add input */}
+              <div className="flex gap-2 items-center">
+                <Input
+                  value={newStaffName[dept.key]}
+                  onChange={e => setNewStaffName(prev => ({ ...prev, [dept.key]: e.target.value }))}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddStaffName(dept.key); } }}
+                  placeholder={`اسم موظف في ${dept.label}…`}
+                  className={`text-right flex-1 ${dept.inputFocus}`}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleAddStaffName(dept.key)}
+                  disabled={!newStaffName[dept.key].trim() || staff[dept.key].includes(newStaffName[dept.key].trim())}
+                  className={`bg-${dept.color}-600 hover:bg-${dept.color}-700 gap-1 shrink-0`}
+                >
+                  <Plus className="h-4 w-4" />
+                  إضافة
+                </Button>
+              </div>
+              {newStaffName[dept.key].trim() && staff[dept.key].includes(newStaffName[dept.key].trim()) && (
+                <p className="text-xs text-red-500">هذا الاسم موجود بالفعل في القائمة</p>
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {saved && (
