@@ -39,9 +39,40 @@ export interface Supplier {
   category: string;
   contact: string;
   phone: string;
+  email?: string;
   location: string;
   notes: string;
   active: boolean;
+}
+
+// ─── Supplier Categories ───────────────────────────────────────────────────────
+
+const CATS_KEY = "syr_supplier_cats_v1";
+
+export const DEFAULT_SUPPLIER_CATEGORIES: string[] = [
+  "نقل وتوصيل",
+  "وقود",
+  "مستلزمات طبية",
+  "مواد عامة",
+  "اتصالات وانترنت",
+  "غذاء وتموين",
+  "صيانة وإنشاء",
+  "قرطاسية ومكتبية",
+];
+
+export function loadSupplierCategories(): string[] {
+  try {
+    const s = localStorage.getItem(CATS_KEY);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch { /* ignore */ }
+  return [...DEFAULT_SUPPLIER_CATEGORIES];
+}
+
+export function saveSupplierCategories(cats: string[]): void {
+  localStorage.setItem(CATS_KEY, JSON.stringify(cats));
 }
 
 export interface Location {

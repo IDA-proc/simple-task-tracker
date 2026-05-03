@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useStore, useAuth } from "@/data/store";
-import { Supplier } from "@/data/initialData";
+import { Supplier, loadSupplierCategories } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface SupplierFormProps {
   supplier?: Supplier;
@@ -15,10 +16,11 @@ interface SupplierFormProps {
 export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
   const { state, addSupplier, updateSupplier, addChangelog } = useStore();
   const { user } = useAuth();
-  
+  const categories = loadSupplierCategories();
+
   const [formData, setFormData] = useState<Partial<Supplier>>(
     supplier || {
-      name: "", category: "", location: "", contact: "", phone: "", notes: "", active: true
+      name: "", category: "", location: "", contact: "", phone: "", email: "", notes: "", active: true
     }
   );
 
@@ -49,39 +51,110 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent dir="rtl">
+      <DialogContent dir="rtl" className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{supplier ? 'تعديل مورد' : 'إضافة مورد جديد'}</DialogTitle>
+          <DialogDescription>{supplier ? 'تعديل بيانات المورد' : 'إدخال بيانات المورد الجديد'}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-          <div className="space-y-2">
-            <Label>الاسم</Label>
-            <Input required value={formData.name || ''} onChange={e => setFormData({...formData, name: e.target.value})} />
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+
+          {/* Name */}
+          <div className="space-y-1">
+            <Label>اسم الشركة / المورد <span className="text-red-500">*</span></Label>
+            <Input
+              required
+              value={formData.name || ''}
+              onChange={e => setFormData({ ...formData, name: e.target.value })}
+              placeholder="مثال: شركة النور للتوريدات"
+            />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>الفئة</Label>
-              <Input required value={formData.category || ''} onChange={e => setFormData({...formData, category: e.target.value})} />
+
+          {/* Category (dropdown) + Location */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>الفئة <span className="text-red-500">*</span></Label>
+              <Select
+                required
+                value={formData.category || ""}
+                onValueChange={val => setFormData({ ...formData, category: val })}
+              >
+                <SelectTrigger className="text-right">
+                  <SelectValue placeholder="اختر الفئة" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="space-y-2">
-              <Label>الموقع / المنطقة</Label>
-              <Input required value={formData.location || ''} onChange={e => setFormData({...formData, location: e.target.value})} />
-            </div>
-            <div className="space-y-2">
-              <Label>جهة الاتصال</Label>
-              <Input required value={formData.contact || ''} onChange={e => setFormData({...formData, contact: e.target.value})} />
-            </div>
-            <div className="space-y-2">
-              <Label>رقم الهاتف</Label>
-              <Input required value={formData.phone || ''} onChange={e => setFormData({...formData, phone: e.target.value})} dir="ltr" className="text-right" />
+            <div className="space-y-1">
+              <Label>الموقع / المنطقة <span className="text-red-500">*</span></Label>
+              <Input
+                required
+                value={formData.location || ''}
+                onChange={e => setFormData({ ...formData, location: e.target.value })}
+                placeholder="مثال: دمشق"
+              />
             </div>
           </div>
-          <div className="space-y-2">
+
+          {/* Contact + Phone */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>جهة الاتصال <span className="text-red-500">*</span></Label>
+              <Input
+                required
+                value={formData.contact || ''}
+                onChange={e => setFormData({ ...formData, contact: e.target.value })}
+                placeholder="اسم المسؤول"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>رقم الهاتف <span className="text-red-500">*</span></Label>
+              <Input
+                required
+                value={formData.phone || ''}
+                onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                dir="ltr"
+                placeholder="+963 ..."
+              />
+            </div>
+          </div>
+
+          {/* Email (optional) */}
+          <div className="space-y-1">
+            <Label>
+              البريد الإلكتروني
+              <span className="text-xs text-slate-400 font-normal mr-1">(اختياري)</span>
+            </Label>
+            <Input
+              type="email"
+              value={formData.email || ''}
+              onChange={e => setFormData({ ...formData, email: e.target.value })}
+              dir="ltr"
+              placeholder="info@company.com"
+            />
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-1">
             <Label>ملاحظات</Label>
-            <Textarea value={formData.notes || ''} onChange={e => setFormData({...formData, notes: e.target.value})} />
+            <Textarea
+              value={formData.notes || ''}
+              onChange={e => setFormData({ ...formData, notes: e.target.value })}
+              placeholder="أي ملاحظات إضافية..."
+              rows={2}
+            />
           </div>
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">{supplier ? 'حفظ التعديلات' : 'إضافة المورد'}</Button>
+
+          <DialogFooter className="gap-2 sm:justify-start pt-1">
+            <Button
+              type="submit"
+              disabled={!formData.name || !formData.category || !formData.location || !formData.contact || !formData.phone}
+            >
+              {supplier ? 'حفظ التعديلات' : 'إضافة المورد'}
+            </Button>
             <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
           </DialogFooter>
         </form>
