@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { DONORS } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarDays, Pencil, Trash2, Plus, Check, X } from "lucide-react";
+import { CalendarDays, Pencil, Trash2, Plus, Check, X, FileDown, Download, Upload, CheckCircle, AlertTriangle } from "lucide-react";
+import { exportBudgetTemplate, exportBudgetData, importBudget } from "@/utils/excelIO";
+
+interface ImportResult { added: number; skipped: number; errors: string[]; }
 
 function pct(part: number, total: number): number {
   if (total === 0) return 0;
@@ -38,7 +41,7 @@ interface NewLineForm {
 
 export function BudgetView() {
   const { state, updateBudgetLine, addBudgetLine, deleteBudgetLine } = useStore();
-  const { hasPerm } = useAuth();
+  const { hasPerm, user } = useAuth();
   const { budgetLines, prs } = state;
 
   const canEdit = hasPerm("budget", "edit");
@@ -48,6 +51,26 @@ export function BudgetView() {
   const [confirmDelete, setConfirmDelete] = useState<{ donor: string; code: string } | null>(null);
   const [newLine, setNewLine] = useState<NewLineForm>({ donor: DONORS[0].name, code: "", desc: "", total: "", spent: "0" });
   const [newLineError, setNewLineError] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const { added, skipped, errors } = await importBudget(file, budgetLines);
+      for (const line of added) addBudgetLine(line);
+      setImportResult({ added: added.length, skipped, errors });
+    } catch (err) {
+      setImportResult({ added: 0, skipped: 0, errors: [String(err)] });
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const startEdit = (donor: string, code: string, field: EditingLine["field"], current: string | number) => {
     setEditing({ donor, code, field, value: String(current) });
@@ -163,18 +186,76 @@ export function BudgetView() {
   return (
     <div className="space-y-6" dir="rtl">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-slate-800">الميزانية</h2>
           {canEdit && <p className="text-xs text-slate-400 mt-0.5">انقر على أي قيمة أو وصف لتعديله مباشرة</p>}
         </div>
-        {canEdit && (
-          <Button onClick={() => setAddingLine(true)} className="bg-slate-900 hover:bg-slate-800 gap-2 text-sm">
-            <Plus className="h-4 w-4" />
-            إضافة بند
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button
+            variant="outline" size="sm"
+            onClick={() => exportBudgetTemplate()}
+            className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
+            title="تحميل نموذج Excel فارغ لملء البيانات"
+          >
+            <FileDown className="h-4 w-4" />
+            تحميل النموذج
           </Button>
-        )}
+          <Button
+            variant="outline" size="sm"
+            onClick={() => exportBudgetData(budgetLines)}
+            className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+            title="تصدير بنود الميزانية الحالية إلى Excel"
+          >
+            <Download className="h-4 w-4" />
+            تصدير Excel
+          </Button>
+          {canEdit && (
+            <>
+              <Button
+                variant="outline" size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importing}
+                className="gap-1.5 text-purple-700 border-purple-300 hover:bg-purple-50"
+                title="استيراد بنود الميزانية من ملف Excel"
+              >
+                <Upload className="h-4 w-4" />
+                {importing ? "جارٍ الاستيراد..." : "استيراد Excel"}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                className="hidden"
+                onChange={handleImport}
+              />
+              <Button onClick={() => setAddingLine(true)} className="bg-slate-900 hover:bg-slate-800 gap-2 text-sm">
+                <Plus className="h-4 w-4" />
+                إضافة بند
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {importResult && (
+        <div className={`rounded-lg border px-4 py-3 text-sm flex items-start gap-3 ${
+          importResult.errors.length > 0 && importResult.added === 0
+            ? "bg-red-50 border-red-200 text-red-800"
+            : "bg-emerald-50 border-emerald-200 text-emerald-800"
+        }`}>
+          {importResult.added > 0
+            ? <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          }
+          <div>
+            {importResult.added > 0 && <p>✓ تمت إضافة <strong>{importResult.added}</strong> بند ميزانية بنجاح</p>}
+            {importResult.skipped > 0 && <p>⟳ تم تخطي <strong>{importResult.skipped}</strong> (موجود مسبقاً)</p>}
+            {importResult.errors.map((e, i) => <p key={i} className="text-red-700">✗ {e}</p>)}
+          </div>
+          <button onClick={() => setImportResult(null)} className="mr-auto text-slate-400 hover:text-slate-600 shrink-0">✕</button>
+        </div>
+      )}
 
       {/* Donor summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
