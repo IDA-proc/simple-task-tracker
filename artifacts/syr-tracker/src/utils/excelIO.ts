@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import type { Location, Supplier, BudgetLine } from "@/data/initialData";
+import type { Location, Supplier, BudgetLine, PR } from "@/data/initialData";
 
 export interface BudgetImportResult {
   added: BudgetLine[];
@@ -300,4 +300,159 @@ export async function importBudget(
     });
   }
   return { added, skipped, errors, unknownDonors };
+}
+
+// ── PURCHASE REQUESTS (PRs) ───────────────────────────────────────────────────
+
+export interface PRImportResult {
+  added: Omit<PR, "id">[];
+  skipped: number;
+  errors: string[];
+  invalidBudgetLines: string[];   // "donor / code" combos not found in system
+}
+
+const PR_HEADERS = [
+  "المانح",
+  "كود البند",
+  "المنطقة",
+  "موقع التسليم",
+  "مقدم الطلب",
+  "الوصف التفصيلي",
+  "التكلفة التقديرية (USD)",
+  "تاريخ التسليم المطلوب (YYYY-MM-DD)",
+];
+
+/**
+ * Builds the budget-reference sheet that lists every valid donor+code so the
+ * user can copy them exactly into the main data sheet.
+ */
+function makeBudgetRefSheet(budgetLines: BudgetLine[]): XLSX.WorkSheet {
+  const rows: (string | number)[][] = [];
+  rows.push([
+    "⚠️ استخدم القيم في عمودَي 'المانح' و'كود البند' بالضبط كما تظهر هنا",
+    "", "", "", "",
+  ]);
+  rows.push(["المانح", "كود البند", "وصف البند", "الميزانية الإجمالية ($)", "المتاح التقريبي ($)"]);
+  for (const b of budgetLines) {
+    rows.push([b.donor, b.code, b.desc, b.total, Math.max(0, b.total - b.spent)]);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 18 }, { wch: 12 }, { wch: 42 }, { wch: 22 }, { wch: 20 }];
+  return ws;
+}
+
+/**
+ * Builds the locations reference sheet so the user knows which areas/centers exist.
+ */
+function makeLocRefSheet(locations: Location[]): XLSX.WorkSheet {
+  const active = locations.filter(l => l.active);
+  const rows: (string | number)[][] = [];
+  rows.push(["⚠️ استخدم القيم في عمودَي 'المنطقة' و'موقع التسليم' بالضبط كما تظهر هنا", "", "", ""]);
+  rows.push(["المنطقة", "اسم الموقع", "النوع", "المانح المرتبط"]);
+  for (const l of active) {
+    rows.push([l.area, l.name, l.type, l.donor !== "none" ? l.donor : "—"]);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 18 }, { wch: 28 }, { wch: 16 }, { wch: 16 }];
+  return ws;
+}
+
+export function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location[]) {
+  const firstLine = budgetLines[0];
+  const firstLoc  = locations.find(l => l.active);
+  const ws = makeSheet(PR_HEADERS, [
+    [
+      firstLine?.donor  || "اسم المانح",
+      firstLine?.code   || "كود البند",
+      firstLoc?.area    || "المنطقة",
+      firstLoc?.name    || "موقع التسليم",
+      "اسم مقدم الطلب",
+      "وصف تفصيلي للطلب...",
+      5000,
+      new Date().toISOString().slice(0, 10),
+    ],
+  ]);
+  const budRef = makeBudgetRefSheet(budgetLines);
+  const locRef = makeLocRefSheet(locations);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws,     "طلبات الشراء");
+  XLSX.utils.book_append_sheet(wb, budRef, "مرجع — بنود الميزانية");
+  XLSX.utils.book_append_sheet(wb, locRef, "مرجع — المواقع");
+  download(wb, "template_purchase_requests.xlsx");
+}
+
+export async function importPRs(
+  file: File,
+  existingPRs: PR[],
+  budgetLines: BudgetLine[],
+  locations: Location[]
+): Promise<PRImportResult> {
+  const wb = await readFile(file);
+
+  // Read from "طلبات الشراء" sheet if present, else first sheet
+  const sheetName = wb.SheetNames.find(n => n === "طلبات الشراء") ?? wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json<Record<string, string>>(ws, { defval: "" });
+
+  const added: Omit<PR, "id">[] = [];
+  const errors: string[] = [];
+  const invalidBudgetLines: string[] = [];
+  let skipped = 0;
+
+  // Build lookup sets for fast validation
+  const budgetSet = new Set(budgetLines.map(b => `${b.donor}||${b.code}`));
+  const areaSet   = new Set(locations.filter(l => l.active).map(l => l.area));
+  const centerSet = new Set(locations.filter(l => l.active).map(l => l.name));
+
+  for (const row of rows) {
+    const donor      = String(row["المانح"]                           || "").trim();
+    const code       = String(row["كود البند"]                        || "").trim();
+    const area       = String(row["المنطقة"]                          || "").trim();
+    const center     = String(row["موقع التسليم"]                     || "").trim();
+    const requestor  = String(row["مقدم الطلب"]                       || "").trim();
+    const desc       = String(row["الوصف التفصيلي"]                   || "").trim();
+    const estCost    = parseFloat(String(row["التكلفة التقديرية (USD)"] || "0"));
+    const reqDelivery = String(row["تاريخ التسليم المطلوب (YYYY-MM-DD)"] || "").trim();
+
+    // ── Required field checks ─────────────────────────────────────────────────
+    if (!donor || !code || !area || !center || !requestor || !desc) {
+      errors.push(`سطر ناقص: تحقق من (المانح، الكود، المنطقة، الموقع، مقدم الطلب، الوصف)`);
+      continue;
+    }
+    if (isNaN(estCost) || estCost <= 0) {
+      errors.push(`تكلفة غير صحيحة للطلب: ${donor}/${code} — ${desc.substring(0, 30)}`);
+      continue;
+    }
+
+    // ── Budget-line validation (hard block) ───────────────────────────────────
+    const budgetKey = `${donor}||${code}`;
+    if (!budgetSet.has(budgetKey)) {
+      const combo = `${donor} / ${code}`;
+      errors.push(`بند ميزانية غير موجود: "${combo}" — تحقق من ورقة المرجع`);
+      if (!invalidBudgetLines.includes(combo)) invalidBudgetLines.push(combo);
+      continue;
+    }
+
+    // ── Location soft-checks (warn but don't block if typo in area/center) ───
+    if (!areaSet.has(area)) {
+      errors.push(`تحذير: المنطقة "${area}" غير موجودة في النظام — تمت إضافة الطلب مع التنبيه`);
+    }
+    if (!centerSet.has(center)) {
+      errors.push(`تحذير: الموقع "${center}" غير موجود في النظام — تمت إضافة الطلب مع التنبيه`);
+    }
+
+    // ── Duplicate check (same desc + donor + code already in PRs) ────────────
+    const isDup = existingPRs.some(
+      p => p.donor === donor && p.code === code && p.desc.trim() === desc.trim()
+    );
+    if (isDup) { skipped++; continue; }
+
+    added.push({
+      date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      donor, code, area, center, requestor, desc,
+      estCost, reqDelivery,
+      stage: 1,
+    });
+  }
+  return { added, skipped, errors, invalidBudgetLines };
 }

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { Button } from "@/components/ui/button";
 import { PRsTable } from "./PRsTable";
@@ -14,7 +14,15 @@ import { LocationsTable } from "./LocationsTable";
 import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
 import { PR } from "@/data/initialData";
-import { Plus, Lock, LayoutGrid, Table2 } from "lucide-react";
+import { Plus, Lock, LayoutGrid, Table2, FileDown, Upload, CheckCircle, AlertTriangle } from "lucide-react";
+import { exportPRsTemplate, importPRs, PRImportResult } from "@/utils/excelIO";
+
+interface PRImportDisplay {
+  added: number;
+  skipped: number;
+  errors: string[];
+  invalidBudgetLines: string[];
+}
 
 const ROLE_CHANGELOG_COLORS: Record<string, string> = {
   Admin:       "bg-slate-700",
@@ -66,9 +74,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
   const { user, hasPerm } = useAuth();
 
   const [isPRFormOpen, setIsPRFormOpen] = useState(false);
-  const [editingPR, setEditingPR]     = useState<PR | null>(null);
-  const [viewingPR, setViewingPR]     = useState<PR | null>(null);
-  const [viewMode, setViewMode]       = useState<"table" | "kanban">("table");
+  const [editingPR, setEditingPR]       = useState<PR | null>(null);
+  const [viewingPR, setViewingPR]       = useState<PR | null>(null);
+  const [viewMode, setViewMode]         = useState<"table" | "kanban">("table");
+  const [importingPR, setImportingPR]   = useState(false);
+  const [prImportResult, setPRImportResult] = useState<PRImportDisplay | null>(null);
+  const prFileInputRef = useRef<HTMLInputElement>(null);
 
   const role = user?.role || "";
 
@@ -77,6 +88,41 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     if (!stageFilter) return state.prs;
     return state.prs.filter(p => stageFilter(p.stage));
   }, [state.prs, activeTab]);
+
+  const handlePRImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingPR(true);
+    setPRImportResult(null);
+    try {
+      const result: PRImportResult = await importPRs(file, state.prs, state.budgetLines, state.locations);
+      for (const prData of result.added) {
+        const id = generatePRId([...state.prs]);
+        const newPR: PR = { ...prData, id } as PR;
+        addPR(newPR);
+      }
+      if (result.added.length > 0) {
+        addChangelog({
+          who:   user?.name || "مجهول",
+          role,
+          color: ROLE_CHANGELOG_COLORS[role] || "bg-slate-500",
+          msg:   `استيراد ${result.added.length} طلب شراء من Excel`,
+          time:  new Date().toISOString(),
+        });
+      }
+      setPRImportResult({
+        added: result.added.length,
+        skipped: result.skipped,
+        errors: result.errors,
+        invalidBudgetLines: result.invalidBudgetLines,
+      });
+    } catch (err) {
+      setPRImportResult({ added: 0, skipped: 0, errors: [String(err)], invalidBudgetLines: [] });
+    } finally {
+      setImportingPR(false);
+      if (prFileInputRef.current) prFileInputRef.current.value = "";
+    }
+  };
 
   const handleCreatePR = (prData: Partial<PR>) => {
     const id = generatePRId(state.prs);
@@ -160,7 +206,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               <h2 className="text-xl font-bold text-slate-800">{TAB_LABELS[activeTab] || activeTab}</h2>
               <p className="text-xs text-slate-400 mt-0.5">{displayPRs.length} طلب</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* View toggle */}
               <div className="flex items-center bg-slate-100 rounded-lg p-1 gap-1">
                 <button
@@ -181,6 +227,40 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                 </button>
               </div>
 
+              {/* Excel import — Programs & Admin only, requests tab only */}
+              {canCreate && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => exportPRsTemplate(state.budgetLines, state.locations)}
+                    className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
+                    title="تحميل نموذج Excel — يتضمن ورقة مرجعية ببنود الميزانية والمواقع الصحيحة"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    تحميل النموذج
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => prFileInputRef.current?.click()}
+                    disabled={importingPR}
+                    className="gap-1.5 text-blue-700 border-blue-300 hover:bg-blue-50"
+                    title="استيراد طلبات من ملف Excel — يتحقق من تطابق الميزانية تلقائياً"
+                  >
+                    <Upload className="h-4 w-4" />
+                    {importingPR ? "جارٍ الاستيراد..." : "استيراد Excel"}
+                  </Button>
+                  <input
+                    ref={prFileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    className="hidden"
+                    onChange={handlePRImport}
+                  />
+                </>
+              )}
+
               {canCreate && (
                 <Button onClick={() => setIsPRFormOpen(true)} className="bg-blue-600 hover:bg-blue-700 gap-2">
                   <Plus className="h-4 w-4" />
@@ -189,6 +269,56 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               )}
             </div>
           </div>
+
+          {/* Import result banner */}
+          {prImportResult && (
+            <div className={`rounded-lg border px-4 py-3 text-sm space-y-1 ${
+              prImportResult.invalidBudgetLines.length > 0
+                ? "bg-amber-50 border-amber-300 text-amber-900"
+                : prImportResult.added === 0 && prImportResult.errors.length > 0
+                ? "bg-red-50 border-red-200 text-red-800"
+                : "bg-emerald-50 border-emerald-200 text-emerald-800"
+            }`}>
+              <div className="flex items-start gap-3">
+                {prImportResult.added > 0
+                  ? <CheckCircle className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+                  : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                }
+                <div className="flex-1 space-y-1">
+                  {prImportResult.added > 0 && (
+                    <p className="text-emerald-800">✓ تمت إضافة <strong>{prImportResult.added}</strong> طلب شراء بنجاح (مرحلة 1)</p>
+                  )}
+                  {prImportResult.skipped > 0 && (
+                    <p className="text-slate-600">⟳ تم تخطي <strong>{prImportResult.skipped}</strong> (مكرر)</p>
+                  )}
+                  {prImportResult.invalidBudgetLines.length > 0 && (
+                    <div className="bg-amber-100 border border-amber-300 rounded-md p-2.5 mt-1">
+                      <p className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        بنود ميزانية غير مطابقة — تم رفض طلباتها:
+                      </p>
+                      {prImportResult.invalidBudgetLines.map((b, i) => (
+                        <p key={i} className="font-mono text-amber-800 text-xs">«{b}»</p>
+                      ))}
+                      <p className="text-xs text-amber-700 mt-1.5">افتح ورقة «مرجع — بنود الميزانية» في الملف المُنزَّل للاطلاع على القيم الصحيحة</p>
+                    </div>
+                  )}
+                  {prImportResult.errors
+                    .filter(e => !prImportResult.invalidBudgetLines.some(b => e.includes(b)))
+                    .map((e, i) => (
+                      <p key={i} className={`text-xs ${e.startsWith("تحذير") ? "text-amber-700" : "text-red-700"}`}>
+                        {e.startsWith("تحذير") ? "⚠ " : "✗ "}{e}
+                      </p>
+                    ))
+                  }
+                </div>
+                <button
+                  onClick={() => setPRImportResult(null)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0"
+                >✕</button>
+              </div>
+            </div>
+          )}
 
           {viewMode === "table" ? (
             <PRsTable
