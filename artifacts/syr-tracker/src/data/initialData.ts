@@ -309,6 +309,7 @@ export interface AppUser {
   name: string;
   username: string;
   password: string;
+  email?: string;     // for email notifications
   role: string;       // Programs | Procurement | Logistics | Finance | Management | Admin
   department: string;
   active: boolean;
@@ -375,27 +376,27 @@ function defaultPerms(role: string): UserPermissions {
 
 export const INITIAL_USERS: AppUser[] = [
   // Admin
-  { id:"U000", name:"مدير النظام", username:"admin", password:"admin123", role:"Admin", department:"الإدارة العليا", active:true, permissions: defaultPerms("Admin") },
+  { id:"U000", name:"مدير النظام", username:"admin", password:"admin123", email:"admin@syr-tracker.org", role:"Admin", department:"الإدارة العليا", active:true, permissions: defaultPerms("Admin") },
   // Management
-  { id:"U001", name:"خالد العمر", username:"khalid.omar", password:"syr2026", role:"Management", department:"الإدارة", active:true, permissions: defaultPerms("Management") },
-  { id:"U002", name:"سمر الحسن", username:"samar.hassan", password:"syr2026", role:"Management", department:"الإدارة", active:true, permissions: defaultPerms("Management") },
-  // Programs (6 persons)
-  { id:"U011", name:"أحمد حسان", username:"ahmad.hassan", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  { id:"U012", name:"لينا خليل", username:"lina.khalil", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  { id:"U013", name:"عمر سالم", username:"omar.salim", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  { id:"U014", name:"دينا عمر", username:"dina.omar", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  { id:"U015", name:"كريم سعيد", username:"karim.said", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  { id:"U016", name:"نور الدين", username:"nour.din", password:"syr2026", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
-  // Procurement (3 persons)
-  { id:"U021", name:"سارة أحمد", username:"sara.ahmed", password:"syr2026", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
-  { id:"U022", name:"محمود ناصر", username:"mahmoud.nasser", password:"syr2026", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
-  { id:"U023", name:"فاطمة الرشيد", username:"fatima.rashid", password:"syr2026", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
+  { id:"U001", name:"خالد العمر", username:"khalid.omar", password:"syr2026", email:"khalid.omar@syr-tracker.org", role:"Management", department:"الإدارة", active:true, permissions: defaultPerms("Management") },
+  { id:"U002", name:"سمر الحسن", username:"samar.hassan", password:"syr2026", email:"samar.hassan@syr-tracker.org", role:"Management", department:"الإدارة", active:true, permissions: defaultPerms("Management") },
+  // Programs
+  { id:"U011", name:"أحمد حسان", username:"ahmad.hassan", password:"syr2026", email:"ahmad.hassan@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  { id:"U012", name:"لينا خليل", username:"lina.khalil", password:"syr2026", email:"lina.khalil@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  { id:"U013", name:"عمر سالم", username:"omar.salim", password:"syr2026", email:"omar.salim@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  { id:"U014", name:"دينا عمر", username:"dina.omar", password:"syr2026", email:"dina.omar@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  { id:"U015", name:"كريم سعيد", username:"karim.said", password:"syr2026", email:"karim.said@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  { id:"U016", name:"نور الدين", username:"nour.din", password:"syr2026", email:"nour.din@syr-tracker.org", role:"Programs", department:"قسم البرامج", active:true, permissions: defaultPerms("Programs") },
+  // Procurement
+  { id:"U021", name:"سارة أحمد", username:"sara.ahmed", password:"syr2026", email:"sara.ahmed@syr-tracker.org", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
+  { id:"U022", name:"محمود ناصر", username:"mahmoud.nasser", password:"syr2026", email:"mahmoud.nasser@syr-tracker.org", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
+  { id:"U023", name:"فاطمة الرشيد", username:"fatima.rashid", password:"syr2026", email:"fatima.rashid@syr-tracker.org", role:"Procurement", department:"قسم المشتريات", active:true, permissions: defaultPerms("Procurement") },
   // Logistics
-  { id:"U031", name:"رانيا خليل", username:"rania.khalil", password:"syr2026", role:"Logistics", department:"قسم اللوجستيك", active:true, permissions: defaultPerms("Logistics") },
-  { id:"U032", name:"ليلى نور", username:"layla.nour", password:"syr2026", role:"Logistics", department:"قسم اللوجستيك", active:true, permissions: defaultPerms("Logistics") },
+  { id:"U031", name:"رانيا خليل", username:"rania.khalil", password:"syr2026", email:"rania.khalil@syr-tracker.org", role:"Logistics", department:"قسم اللوجستيك", active:true, permissions: defaultPerms("Logistics") },
+  { id:"U032", name:"ليلى نور", username:"layla.nour", password:"syr2026", email:"layla.nour@syr-tracker.org", role:"Logistics", department:"قسم اللوجستيك", active:true, permissions: defaultPerms("Logistics") },
   // Finance
-  { id:"U041", name:"حسان محمود", username:"hassan.mahmoud", password:"syr2026", role:"Finance", department:"قسم المالية", active:true, permissions: defaultPerms("Finance") },
-  { id:"U042", name:"ياسمين فارس", username:"yasmin.faris", password:"syr2026", role:"Finance", department:"قسم المالية", active:true, permissions: defaultPerms("Finance") },
+  { id:"U041", name:"حسان محمود", username:"hassan.mahmoud", password:"syr2026", email:"hassan.mahmoud@syr-tracker.org", role:"Finance", department:"قسم المالية", active:true, permissions: defaultPerms("Finance") },
+  { id:"U042", name:"ياسمين فارس", username:"yasmin.faris", password:"syr2026", email:"yasmin.faris@syr-tracker.org", role:"Finance", department:"قسم المالية", active:true, permissions: defaultPerms("Finance") },
 ];
 
 export const DONORS = [

@@ -65,4 +65,16 @@ export const api = {
   // Settings
   getSetting: (key: string)                    => req<{ key: string; value: unknown }>("GET", `/settings/${key}`),
   setSetting: (key: string, value: unknown)    => req<void>("PUT", `/settings/${key}`, { value }),
+
+  // Email notifications
+  notifySignatures: (payload: {
+    to:              { name: string; email: string }[];
+    prId:            string;
+    prDesc:          string;
+    prCost:          number;
+    prMethod?:       string;
+    signerName?:     string;
+    allSignatories?: string[];
+    appUrl:          string;
+  }) => req<{ ok: boolean; skipped?: boolean }>("POST", "/notify/signatures", payload),
 };

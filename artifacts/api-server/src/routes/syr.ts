@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { sendSignatureNotifications, type SignatureNotifyPayload } from "../lib/email";
 
 const router: Router = Router();
 
@@ -294,6 +295,31 @@ router.put("/syr/settings/:key", async (req, res): Promise<void> => {
     .insert(syrSettingsTable)
     .values({ key, value })
     .onConflictDoUpdate({ target: syrSettingsTable.key, set: { value } });
+  res.json({ ok: true });
+});
+
+// ─── Email Notifications ───────────────────────────────────────────────────────
+router.post("/syr/notify/signatures", async (req, res): Promise<void> => {
+  const payload = req.body as SignatureNotifyPayload;
+
+  if (!payload.to?.length || !payload.prId) {
+    res.status(400).json({ error: "to and prId are required" });
+    return;
+  }
+
+  // Filter out recipients without a real email address
+  const validTo = payload.to.filter(r => r.email && r.email.includes("@"));
+  if (validTo.length === 0) {
+    req.log.warn({ prId: payload.prId }, "No valid email recipients — notification skipped");
+    res.json({ ok: true, skipped: true });
+    return;
+  }
+
+  // Send async — don't block the response
+  sendSignatureNotifications({ ...payload, to: validTo }).catch(err => {
+    logger.error({ err, prId: payload.prId }, "Background email send failed");
+  });
+
   res.json({ ok: true });
 });
 

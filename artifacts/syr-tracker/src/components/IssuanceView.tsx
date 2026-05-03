@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { PR, PRSignature, loadProcThresholds, loadStageRules } from "@/data/initialData";
+import { api } from "@/data/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -318,6 +319,12 @@ export function IssuanceView() {
     setActiveTab('drafts');
   };
 
+  // Helper: get email for a signatory userId from state.users
+  function getEmail(sigUserId: string): string {
+    const found = state.users.find(u => u.id === sigUserId);
+    return (found as { email?: string })?.email ?? "";
+  }
+
   // ── Send for Signing ─────────────────────────────────────────────────────────
   const handleSendForSigning = (pr: PR) => {
     const threshold = thresholds.find(t => t.name === pr.procurementMethod);
@@ -326,10 +333,7 @@ export function IssuanceView() {
     if (sigs.length === 0) {
       // No signatories configured — auto-submit
       const now = new Date().toISOString();
-      updatePR(pr.id, {
-        issuanceStatus: 'submitted',
-        submittedAt: now,
-      });
+      updatePR(pr.id, { issuanceStatus: 'submitted', submittedAt: now });
       addPRHistory(pr.id, {
         time: now, who: user?.name ?? "مجهول", role,
         field: "اصدار الطلب",
@@ -345,13 +349,9 @@ export function IssuanceView() {
     }
 
     const signatures: PRSignature[] = sigs.map((s, idx) => ({
-      userId: s.userId,
-      name: s.name,
-      role: s.role,
-      department: s.department,
-      order: idx + 1,
-      signedAt: undefined,
-      comment: undefined,
+      userId: s.userId, name: s.name, role: s.role,
+      department: s.department, order: idx + 1,
+      signedAt: undefined, comment: undefined,
     }));
 
     const now = new Date().toISOString();
@@ -366,6 +366,23 @@ export function IssuanceView() {
       msg: `أرسل الطلب ${pr.id} لسلسلة التوقيع — ${signatures.length} موقّعين`,
       time: now,
     });
+
+    // ── Email all signatories ──────────────────────────────────────────────────
+    const recipients = signatures
+      .map(s => ({ name: s.name, email: getEmail(s.userId) }))
+      .filter(r => r.email);
+    if (recipients.length > 0) {
+      api.notifySignatures({
+        to: recipients,
+        prId: pr.id,
+        prDesc: pr.desc,
+        prCost: pr.estCost,
+        prMethod: pr.procurementMethod,
+        allSignatories: signatures.map(s => s.name),
+        appUrl: window.location.origin,
+      }).catch(() => {});
+    }
+
     setActiveTab('signing');
   };
 
@@ -400,7 +417,28 @@ export function IssuanceView() {
         msg: `وقّع ${slot.name} على الطلب ${pr.id}`,
         time: now,
       });
+
+      // ── Notify the NEXT unsigned person ─────────────────────────────────────
+      const nextSig = [...updatedSigs]
+        .sort((a, b) => a.order - b.order)
+        .find(s => !s.signedAt);
+      if (nextSig) {
+        const nextEmail = getEmail(nextSig.userId);
+        if (nextEmail) {
+          api.notifySignatures({
+            to: [{ name: nextSig.name, email: nextEmail }],
+            prId: pr.id,
+            prDesc: pr.desc,
+            prCost: pr.estCost,
+            prMethod: pr.procurementMethod,
+            signerName: slot.name,
+            allSignatories: updatedSigs.sort((a, b) => a.order - b.order).map(s => s.name),
+            appUrl: window.location.origin,
+          }).catch(() => {});
+        }
+      }
     }
+
     setSigningPR(null);
     setSigningSlot(null);
   };

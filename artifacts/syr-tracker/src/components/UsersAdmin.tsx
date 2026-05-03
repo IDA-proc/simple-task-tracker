@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound, AlertTriangle } from "lucide-react";
+import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound, AlertTriangle, Mail } from "lucide-react";
 
 const PERM_OPTIONS: { value: PermLevel; label: string; color: string }[] = [
   { value: "none", label: "محجوب",  color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -130,7 +130,7 @@ export function UsersAdmin() {
                       <Badge variant="outline" className="text-xs">{ROLE_ARABIC[user.role] || user.role}</Badge>
                       {!user.active && <Badge variant="secondary" className="text-xs">معطل</Badge>}
                     </div>
-                    <div className="flex items-center gap-3 mt-0.5">
+                    <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                       <span className="text-xs text-slate-400 font-mono">{user.username}</span>
                       <button
                         onClick={() => setShowPassFor(showPassFor === user.id ? null : user.id)}
@@ -139,6 +139,15 @@ export function UsersAdmin() {
                         {showPassFor === user.id ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                         {showPassFor === user.id ? user.password : "••••••"}
                       </button>
+                      {user.email ? (
+                        <span className="text-xs text-blue-500 flex items-center gap-1" title="إيميل التنبيهات">
+                          <Mail className="h-3 w-3" />{user.email}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-amber-500 flex items-center gap-1" title="لا يوجد إيميل — لن يتلقى تنبيهات التوقيع">
+                          <Mail className="h-3 w-3" />لا يوجد إيميل
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -288,6 +297,7 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
   const [name, setName]         = useState(user?.name || "");
   const [username, setUsername] = useState(user?.username || "");
   const [password, setPassword] = useState(user?.password || "syr2026");
+  const [email, setEmail]       = useState(user?.email || "");
   const [role, setRole]         = useState(user?.role || "Programs");
   const [dept, setDept]         = useState(user?.department || "");
   const [error, setError]       = useState("");
@@ -296,7 +306,8 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
     if (!name || !username || !password || !role) { setError("يرجى ملء جميع الحقول"); return; }
     const dup = existingUsers.find(u => u.username === username && u.id !== user?.id);
     if (dup) { setError("اسم المستخدم مستخدم من قبل"); return; }
-    onSave({ name, username, password, role, department: dept || (ROLE_ARABIC[role] || role), active: true, permissions: user?.permissions || defaultPermsForRole(role) });
+    if (email && !email.includes("@")) { setError("صيغة الإيميل غير صحيحة"); return; }
+    onSave({ name, username, password, email: email || undefined, role, department: dept || (ROLE_ARABIC[role] || role), active: true, permissions: user?.permissions || defaultPermsForRole(role) });
   };
 
   return (
@@ -329,6 +340,14 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="flex items-center gap-1.5">
+              <Mail className="h-3.5 w-3.5 text-blue-500" />
+              الإيميل
+              <span className="text-xs text-slate-400 font-normal">(لتنبيهات التوقيع)</span>
+            </Label>
+            <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="name@organization.org" dir="ltr" type="email" />
           </div>
           <div className="space-y-1">
             <Label>الوصف الوظيفي (اختياري)</Label>
