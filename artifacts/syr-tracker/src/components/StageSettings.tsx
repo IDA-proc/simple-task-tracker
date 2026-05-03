@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { STAGE_RULES, StageRule, loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES } from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +75,10 @@ export function StageSettings() {
   const [addingStage, setAddingStage] = useState(false);
   const [newStage, setNewStage] = useState<Omit<StageRule, "stage">>({ ...EMPTY_STAGE });
 
+  // Drag-and-drop state
+  const dragIdx    = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+
   // Supplier categories state
   const [cats, setCats] = useState<string[]>(loadSupplierCategories);
   const [newCat, setNewCat] = useState("");
@@ -86,7 +90,7 @@ export function StageSettings() {
   };
 
   const handleDeleteStage = (idx: number) => {
-    if (rules[idx].stage === 1) return; // can't delete first stage
+    if (rules[idx].stage === 1) return;
     setRules(prev => renumber(prev.filter((_, i) => i !== idx)));
     setSaved(false);
   };
@@ -98,6 +102,38 @@ export function StageSettings() {
     setNewStage({ ...EMPTY_STAGE });
     setAddingStage(false);
     setSaved(false);
+  };
+
+  // ── Drag handlers ──────────────────────────────────────────────────────
+  const onDragStart = (idx: number) => {
+    dragIdx.current = idx;
+  };
+
+  const onDragOver = (e: React.DragEvent, idx: number) => {
+    e.preventDefault();
+    if (dragIdx.current !== null && dragIdx.current !== idx) {
+      setDragOver(idx);
+    }
+  };
+
+  const onDrop = (e: React.DragEvent, dropIdx: number) => {
+    e.preventDefault();
+    const src = dragIdx.current;
+    if (src === null || src === dropIdx) { setDragOver(null); return; }
+    setRules(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(src, 1);
+      next.splice(dropIdx, 0, moved);
+      return renumber(next);
+    });
+    setSaved(false);
+    dragIdx.current = null;
+    setDragOver(null);
+  };
+
+  const onDragEnd = () => {
+    dragIdx.current = null;
+    setDragOver(null);
   };
 
   const handleSave = () => {
@@ -182,85 +218,108 @@ export function StageSettings() {
           ))}
         </div>
 
-        {/* Stage cards */}
+        {/* Stage cards — draggable */}
         <div className="space-y-3">
-          {rules.map((rule, idx) => (
-            <Card key={`${rule.stage}-${idx}`} className="shadow-sm border border-slate-200">
-              <CardHeader className="pb-0 pt-4 px-5">
-                <div className="flex items-start gap-3">
-                  {/* Stage number badge */}
-                  <div
-                    className={`w-10 h-10 rounded-full ${rule.color} flex items-center justify-center text-white font-bold text-sm shrink-0 mt-0.5`}
-                  >
-                    {rule.stage}
-                  </div>
+          {rules.map((rule, idx) => {
+            const isDragging  = dragIdx.current === idx;
+            const isDropTarget = dragOver === idx;
+            return (
+              <Card
+                key={`${rule.stage}-${idx}`}
+                draggable
+                onDragStart={() => onDragStart(idx)}
+                onDragOver={e => onDragOver(e, idx)}
+                onDrop={e => onDrop(e, idx)}
+                onDragEnd={onDragEnd}
+                className={`shadow-sm border transition-all duration-150 ${
+                  isDragging   ? "opacity-40 scale-[0.98] border-slate-300"  :
+                  isDropTarget ? "border-blue-400 shadow-blue-100 shadow-md ring-2 ring-blue-300 ring-offset-1" :
+                  "border-slate-200"
+                }`}
+              >
+                <CardHeader className="pb-0 pt-4 px-5">
+                  <div className="flex items-start gap-3">
+                    {/* Drag handle */}
+                    <div
+                      className="flex flex-col items-center gap-1 shrink-0 mt-1.5 cursor-grab active:cursor-grabbing select-none"
+                      title="اسحب لإعادة الترتيب"
+                    >
+                      <GripVertical className="h-5 w-5 text-slate-300 hover:text-slate-500 transition-colors" />
+                    </div>
 
-                  <div className="flex-1 space-y-3">
-                    {/* Label row */}
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <div className="flex-1 min-w-[180px] space-y-1">
-                        <Label className="text-xs font-semibold text-slate-500">اسم / مسمى المرحلة</Label>
-                        <Input
-                          value={rule.label}
-                          onChange={e => updateRule(idx, "label", e.target.value)}
-                          className="text-right font-semibold text-slate-800"
-                          placeholder="اسم المرحلة"
-                        />
+                    {/* Stage number badge */}
+                    <div
+                      className={`w-10 h-10 rounded-full ${rule.color} flex items-center justify-center text-white font-bold text-sm shrink-0 mt-0.5`}
+                    >
+                      {rule.stage}
+                    </div>
+
+                    <div className="flex-1 space-y-3">
+                      {/* Label row */}
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex-1 min-w-[180px] space-y-1">
+                          <Label className="text-xs font-semibold text-slate-500">اسم / مسمى المرحلة</Label>
+                          <Input
+                            value={rule.label}
+                            onChange={e => updateRule(idx, "label", e.target.value)}
+                            className="text-right font-semibold text-slate-800"
+                            placeholder="اسم المرحلة"
+                          />
+                        </div>
+                        <Badge variant="outline" className="text-xs self-end mb-1 shrink-0">مرحلة {rule.stage}</Badge>
+                        {rules.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteStage(idx)}
+                            className="text-red-400 hover:text-red-600 hover:bg-red-50 self-end mb-0.5 shrink-0"
+                            title="حذف هذه المرحلة"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
-                      <Badge variant="outline" className="text-xs self-end mb-1 shrink-0">مرحلة {rule.stage}</Badge>
-                      {rule.stage !== 1 && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeleteStage(idx)}
-                          className="text-red-400 hover:text-red-600 hover:bg-red-50 self-end mb-0.5 shrink-0"
-                          title="حذف هذه المرحلة"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
 
-                    {/* Color picker */}
-                    <div className="space-y-1">
-                      <Label className="text-xs font-semibold text-slate-500">
-                        لون المرحلة —{" "}
-                        <span style={{ color: hexForColor(rule.color) }} className="font-medium">
-                          {COLOR_PALETTE.find(c => c.value === rule.color)?.label ?? rule.color}
-                        </span>
-                      </Label>
-                      <ColorPicker value={rule.color} onChange={v => updateRule(idx, "color", v)} />
+                      {/* Color picker */}
+                      <div className="space-y-1">
+                        <Label className="text-xs font-semibold text-slate-500">
+                          لون المرحلة —{" "}
+                          <span style={{ color: hexForColor(rule.color) }} className="font-medium">
+                            {COLOR_PALETTE.find(c => c.value === rule.color)?.label ?? rule.color}
+                          </span>
+                        </Label>
+                        <ColorPicker value={rule.color} onChange={v => updateRule(idx, "color", v)} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardHeader>
+                </CardHeader>
 
-              <CardContent className="pt-3 px-5 pb-4 space-y-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-500">وصف المرحلة</Label>
-                  <Input
-                    value={rule.description}
-                    onChange={e => updateRule(idx, "description", e.target.value)}
-                    className="text-right text-sm"
-                    placeholder="وصف ما يحدث في هذه المرحلة"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-slate-500">شرط الانتقال إلى هذه المرحلة</Label>
-                  <Input
-                    value={rule.trigger}
-                    onChange={e => updateRule(idx, "trigger", e.target.value)}
-                    className="text-right text-sm"
-                    placeholder="ما الذي يجب تعبئته أو تنفيذه للوصول لهذه المرحلة؟"
-                    disabled={rule.stage === 1}
-                  />
-                  {rule.stage === 1 && (
-                    <p className="text-xs text-slate-400">المرحلة الأولى تتم تلقائياً عند إنشاء الطلب</p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                <CardContent className="pt-3 px-5 pb-4 space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-slate-500">وصف المرحلة</Label>
+                    <Input
+                      value={rule.description}
+                      onChange={e => updateRule(idx, "description", e.target.value)}
+                      className="text-right text-sm"
+                      placeholder="وصف ما يحدث في هذه المرحلة"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-slate-500">شرط الانتقال إلى هذه المرحلة</Label>
+                    <Input
+                      value={rule.trigger}
+                      onChange={e => updateRule(idx, "trigger", e.target.value)}
+                      className="text-right text-sm"
+                      placeholder="ما الذي يجب تعبئته أو تنفيذه للوصول لهذه المرحلة؟"
+                    />
+                    {rule.stage === 1 && (
+                      <p className="text-xs text-slate-400">المرحلة الأولى — اسحبها للأعلى أو الأسفل لتغيير ترتيبها</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
 
         {/* Add new stage */}
