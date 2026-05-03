@@ -48,12 +48,27 @@ const DEFAULT_SETTINGS = {
 };
 
 function hydrateLocalSettings(settings: Record<string, unknown>) {
-  if (settings.stageRules)         localStorage.setItem('syr_stage_rules_v1',   JSON.stringify(settings.stageRules));
-  if (settings.supplierCategories) localStorage.setItem('syr_supplier_cats_v1', JSON.stringify(settings.supplierCategories));
-  if (settings.procStatuses)       localStorage.setItem('syr_proc_statuses_v1', JSON.stringify(settings.procStatuses));
-  if (settings.finStatuses)        localStorage.setItem('syr_fin_statuses_v1',  JSON.stringify(settings.finStatuses));
-  if (settings.deptStaff)          localStorage.setItem('syr_dept_staff_v1',    JSON.stringify(settings.deptStaff));
+  if (settings.stageRules)         localStorage.setItem('syr_stage_rules_v1',    JSON.stringify(settings.stageRules));
+  if (settings.supplierCategories) localStorage.setItem('syr_supplier_cats_v1',  JSON.stringify(settings.supplierCategories));
+  if (settings.procStatuses)       localStorage.setItem('syr_proc_statuses_v1',  JSON.stringify(settings.procStatuses));
+  if (settings.finStatuses)        localStorage.setItem('syr_fin_statuses_v1',   JSON.stringify(settings.finStatuses));
+  if (settings.deptStaff)          localStorage.setItem('syr_dept_staff_v1',     JSON.stringify(settings.deptStaff));
   if (settings.procThresholds)     localStorage.setItem('syr_proc_thresholds_v1',JSON.stringify(settings.procThresholds));
+  if (settings.emailDomain)        localStorage.setItem('syr_email_domain_v1',   settings.emailDomain as string);
+}
+
+// ─── Email-domain helpers (used by UsersAdmin) ────────────────────────────────
+export function loadEmailDomain(): string {
+  return localStorage.getItem('syr_email_domain_v1') ?? '';
+}
+
+export function saveEmailDomain(domain: string): void {
+  localStorage.setItem('syr_email_domain_v1', domain);
+  fetch('/api/syr/settings/emailDomain', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: domain }),
+  }).catch(() => {});
 }
 
 let initPromise: Promise<void> | null = null;

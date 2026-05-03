@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useStore, useAuth } from "@/data/store";
+import { useStore, useAuth, loadEmailDomain, saveEmailDomain } from "@/data/store";
 import { AppUser, ALL_PAGES, PermLevel, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole } from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound, AlertTriangle, Mail } from "lucide-react";
+import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound, AlertTriangle, Mail, Globe, CheckCircle2, RefreshCw } from "lucide-react";
 
 const PERM_OPTIONS: { value: PermLevel; label: string; color: string }[] = [
   { value: "none", label: "محجوب",  color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -68,6 +68,31 @@ export function UsersAdmin() {
   const [resetDone, setResetDone]       = useState(false);
   const [confirmToggle, setConfirmToggle] = useState<AppUser | null>(null);
 
+  // ── Email domain setting ────────────────────────────────────────────────────
+  const [emailDomain, setEmailDomain]   = useState(() => loadEmailDomain());
+  const [domainInput, setDomainInput]   = useState(() => loadEmailDomain());
+  const [domainSaved, setDomainSaved]   = useState(false);
+  const [bulkApplied, setBulkApplied]   = useState(0);
+
+  const handleSaveDomain = () => {
+    const clean = domainInput.trim().replace(/^@/, "").toLowerCase();
+    setDomainInput(clean);
+    setEmailDomain(clean);
+    saveEmailDomain(clean);
+    setDomainSaved(true);
+    setTimeout(() => setDomainSaved(false), 2500);
+  };
+
+  const handleBulkApply = () => {
+    if (!emailDomain) return;
+    const missing = state.users.filter(u => !u.email);
+    missing.forEach(u => updateUser(u.id, { email: `${u.username}@${emailDomain}` }));
+    setBulkApplied(missing.length);
+    setTimeout(() => setBulkApplied(0), 3000);
+  };
+
+  const missingEmailCount = state.users.filter(u => !u.email).length;
+
   const users    = state.users;
   const filtered = filterRole === "all" ? users : users.filter(u => u.role === filterRole);
 
@@ -99,6 +124,73 @@ export function UsersAdmin() {
           إضافة مستخدم
         </Button>
       </div>
+
+      {/* ── Email domain panel ──────────────────────────────────────────────── */}
+      <Card className="border-blue-100 bg-blue-50/50 shadow-sm">
+        <CardHeader className="pb-2 pt-4 px-5">
+          <div className="flex items-center gap-2">
+            <Globe className="h-4 w-4 text-blue-600" />
+            <span className="font-semibold text-slate-800 text-sm">نطاق الإيميل المؤسسي</span>
+            {emailDomain && (
+              <Badge variant="outline" className="text-xs border-blue-300 text-blue-700 bg-white">
+                @{emailDomain}
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            أدخل نطاق المؤسسة مرة واحدة — يُولَّد إيميل كل موظف تلقائياً عند الإضافة
+          </p>
+        </CardHeader>
+        <CardContent className="px-5 pb-4">
+          <div className="flex items-end gap-2 flex-wrap">
+            <div className="flex-1 min-w-48 space-y-1">
+              <Label className="text-xs text-slate-600">نطاق المؤسسة</Label>
+              <div className="flex items-center">
+                <span className="text-sm text-slate-400 px-2 py-2 bg-slate-100 border border-e-0 border-slate-200 rounded-s-md">@</span>
+                <Input
+                  value={domainInput}
+                  onChange={e => setDomainInput(e.target.value.replace(/^@/, ""))}
+                  onKeyDown={e => e.key === "Enter" && handleSaveDomain()}
+                  placeholder="yourorganization.org"
+                  dir="ltr"
+                  className="rounded-s-none text-sm"
+                />
+              </div>
+            </div>
+            <Button
+              onClick={handleSaveDomain}
+              disabled={!domainInput.trim()}
+              className="bg-blue-600 hover:bg-blue-700 gap-1.5 text-sm"
+            >
+              {domainSaved
+                ? <><CheckCircle2 className="h-3.5 w-3.5" />تم الحفظ</>
+                : "حفظ النطاق"}
+            </Button>
+            {emailDomain && missingEmailCount > 0 && (
+              <Button
+                variant="outline"
+                onClick={handleBulkApply}
+                className="border-blue-300 text-blue-700 hover:bg-blue-50 gap-1.5 text-sm"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {bulkApplied > 0
+                  ? `✓ طُبِّق على ${bulkApplied} موظف`
+                  : `تطبيق على ${missingEmailCount} موظف بدون إيميل`}
+              </Button>
+            )}
+            {emailDomain && missingEmailCount === 0 && (
+              <span className="text-xs text-emerald-600 flex items-center gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" />جميع الموظفين لديهم إيميل
+              </span>
+            )}
+          </div>
+          {emailDomain && (
+            <p className="text-xs text-slate-400 mt-2">
+              مثال: الموظف <span className="font-mono text-slate-600">ahmad.hassan</span> سيحصل على إيميل <span className="font-mono text-blue-600">ahmad.hassan@{emailDomain}</span>
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Role filter */}
       <div className="flex gap-2 flex-wrap">
@@ -217,6 +309,7 @@ export function UsersAdmin() {
       {(isAdding || editingUser) && (
         <UserFormDialog
           user={editingUser}
+          emailDomain={emailDomain}
           onClose={() => { setIsAdding(false); setEditingUser(null); }}
           onSave={data => {
             if (editingUser) {
@@ -289,18 +382,37 @@ export function UsersAdmin() {
   );
 }
 
-function UserFormDialog({ user, onClose, onSave, existingUsers }: {
-  user: AppUser | null; onClose: () => void;
-  onSave: (data: Partial<AppUser>) => void; existingUsers: AppUser[];
+function UserFormDialog({ user, emailDomain, onClose, onSave, existingUsers }: {
+  user: AppUser | null;
+  emailDomain: string;
+  onClose: () => void;
+  onSave: (data: Partial<AppUser>) => void;
+  existingUsers: AppUser[];
 }) {
   const isEdit = !!user;
   const [name, setName]         = useState(user?.name || "");
   const [username, setUsername] = useState(user?.username || "");
   const [password, setPassword] = useState(user?.password || "syr2026");
   const [email, setEmail]       = useState(user?.email || "");
+  const [emailManual, setEmailManual] = useState(!!user?.email);
   const [role, setRole]         = useState(user?.role || "Programs");
   const [dept, setDept]         = useState(user?.department || "");
   const [error, setError]       = useState("");
+
+  // Auto-fill email from username + domain (only when not manually edited)
+  const handleUsernameChange = (val: string) => {
+    setUsername(val);
+    if (!emailManual && emailDomain && val.trim()) {
+      setEmail(`${val.trim()}@${emailDomain}`);
+    } else if (!emailManual && !val.trim()) {
+      setEmail("");
+    }
+  };
+
+  const handleEmailChange = (val: string) => {
+    setEmail(val);
+    setEmailManual(true);
+  };
 
   const handleSave = () => {
     if (!name || !username || !password || !role) { setError("يرجى ملء جميع الحقول"); return; }
@@ -309,6 +421,8 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
     if (email && !email.includes("@")) { setError("صيغة الإيميل غير صحيحة"); return; }
     onSave({ name, username, password, email: email || undefined, role, department: dept || (ROLE_ARABIC[role] || role), active: true, permissions: user?.permissions || defaultPermsForRole(role) });
   };
+
+  const autoEmail = !emailManual && emailDomain && username ? `${username}@${emailDomain}` : "";
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -324,7 +438,7 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
           </div>
           <div className="space-y-1">
             <Label>اسم المستخدم</Label>
-            <Input value={username} onChange={e => setUsername(e.target.value)} placeholder="firstname.lastname" dir="ltr" />
+            <Input value={username} onChange={e => handleUsernameChange(e.target.value)} placeholder="firstname.lastname" dir="ltr" />
           </div>
           <div className="space-y-1">
             <Label>كلمة المرور</Label>
@@ -347,7 +461,25 @@ function UserFormDialog({ user, onClose, onSave, existingUsers }: {
               الإيميل
               <span className="text-xs text-slate-400 font-normal">(لتنبيهات التوقيع)</span>
             </Label>
-            <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="name@organization.org" dir="ltr" type="email" />
+            <div className="relative">
+              <Input
+                value={email}
+                onChange={e => handleEmailChange(e.target.value)}
+                placeholder={emailDomain ? `اسم.المستخدم@${emailDomain}` : "name@organization.org"}
+                dir="ltr"
+                type="email"
+              />
+              {autoEmail && email === autoEmail && (
+                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-blue-400 pointer-events-none">⚡ تلقائي</span>
+              )}
+            </div>
+            {!emailManual && emailDomain && username && (
+              <p className="text-xs text-blue-500 flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3" />
+                سيُعيَّن تلقائياً: {username}@{emailDomain}
+                <button className="text-slate-400 underline mr-1" onClick={() => setEmailManual(true)}>تعديل</button>
+              </p>
+            )}
           </div>
           <div className="space-y-1">
             <Label>الوصف الوظيفي (اختياري)</Label>
