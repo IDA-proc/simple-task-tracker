@@ -1,10 +1,62 @@
 import { useState } from "react";
-import { PR, PRHistoryEntry, Supplier, loadStageRules } from "@/data/initialData";
+import { PR, PRHistoryEntry, Supplier, loadStageRules, loadProcThresholds } from "@/data/initialData";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus } from "lucide-react";
+import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine } from "lucide-react";
 import { printPR } from "@/utils/printPR";
+
+const ROLE_BADGE: Record<string, string> = {
+  Management: "bg-violet-100 text-violet-800 border border-violet-200",
+  Programs:   "bg-blue-100 text-blue-800 border border-blue-200",
+  Procurement:"bg-orange-100 text-orange-800 border border-orange-200",
+  Logistics:  "bg-teal-100 text-teal-800 border border-teal-200",
+  Finance:    "bg-purple-100 text-purple-800 border border-purple-200",
+  Admin:      "bg-slate-700 text-white",
+};
+const ROLE_AR: Record<string, string> = {
+  Management: "إدارة", Programs: "برامج", Procurement: "مشتريات",
+  Logistics: "لوجستيك", Finance: "مالية", Admin: "مدير",
+};
+
+function SignatoryChain({ methodName }: { methodName: string }) {
+  const thresholds = loadProcThresholds();
+  const match = thresholds.find(t => t.name === methodName);
+  const sigs = match?.signatories || [];
+
+  return (
+    <div className="border border-teal-200 bg-teal-50/40 rounded-lg px-4 py-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <PenLine className="h-4 w-4 text-teal-600 shrink-0" />
+        <span className="text-xs font-bold text-teal-700 uppercase tracking-wide">عتبة الشراء</span>
+        <span className="font-bold text-teal-900 text-sm">{methodName}</span>
+      </div>
+      {sigs.length > 0 ? (
+        <div>
+          <p className="text-xs text-slate-500 mb-2">سلسلة التوقيع المطلوبة:</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {sigs.map((s, idx) => (
+              <div key={s.userId} className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-full px-2.5 py-1 text-xs shadow-sm">
+                  <span className="text-slate-400 font-mono text-[10px]">{idx + 1}</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${ROLE_BADGE[s.role] || "bg-slate-100 text-slate-600"}`}>
+                    {ROLE_AR[s.role] || s.role}
+                  </span>
+                  <span className="text-slate-800 font-medium">{s.name}</span>
+                </div>
+                {idx < sigs.length - 1 && (
+                  <span className="text-slate-300 text-xs">←</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-400 italic">لم يُحدَّد موقّعون لهذه العتبة بعد</p>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   pr: PR;
@@ -214,13 +266,8 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
             {supplier?.category && <Field label="فئة المورد" value={supplier.category} />}
           </Section>
 
-          {/* Procurement method badge */}
-          {pr.procurementMethod && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-teal-50 border border-teal-200 rounded-lg text-sm">
-              <span className="text-teal-600 font-medium text-xs uppercase tracking-wide">عتبة الشراء</span>
-              <span className="font-bold text-teal-800">{pr.procurementMethod}</span>
-            </div>
-          )}
+          {/* Procurement method + signatory chain */}
+          {pr.procurementMethod && <SignatoryChain methodName={pr.procurementMethod} />}
 
           {/* Procurement */}
           {(pr.prReceived || pr.cbaPO || pr.cbaOK || pr.procSt || pr.personProcurement) && (

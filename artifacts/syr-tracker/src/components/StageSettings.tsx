@@ -5,7 +5,8 @@ import {
   DeptStaff, loadDeptStaff, saveDeptStaff, DEFAULT_DEPT_STAFF,
   loadProcStatuses, saveProcStatuses, DEFAULT_PROC_STATUSES,
   loadFinStatuses, saveFinStatuses, DEFAULT_FIN_STATUSES,
-  ProcurementThreshold, loadProcThresholds, saveProcThresholds, DEFAULT_PROC_THRESHOLDS,
+  ProcurementThreshold, Signatory, AppUser,
+  loadProcThresholds, saveProcThresholds, DEFAULT_PROC_THRESHOLDS,
 } from "@/data/initialData";
 import { useStore } from "@/data/store";
 import { api } from "@/data/api";
@@ -14,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote, TrendingUp, Download, Upload, AlertTriangle, Database } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote, TrendingUp, Download, Upload, AlertTriangle, Database, PenLine } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
 
@@ -83,6 +84,126 @@ const EMPTY_STAGE: Omit<StageRule, "stage"> = {
   color: "bg-blue-500",
 };
 
+// ─── Signatories Section ──────────────────────────────────────────────────────
+const ROLE_COLORS: Record<string, string> = {
+  Admin:       "bg-slate-700 text-white",
+  Management:  "bg-violet-100 text-violet-800 border border-violet-200",
+  Programs:    "bg-blue-100 text-blue-800 border border-blue-200",
+  Procurement: "bg-orange-100 text-orange-800 border border-orange-200",
+  Logistics:   "bg-teal-100 text-teal-800 border border-teal-200",
+  Finance:     "bg-purple-100 text-purple-800 border border-purple-200",
+};
+
+const ROLE_AR: Record<string, string> = {
+  Management: "إدارة", Programs: "برامج", Procurement: "مشتريات",
+  Logistics: "لوجستيك", Finance: "مالية", Admin: "مدير",
+};
+
+interface SignatoriesSectionProps {
+  thresholds: ProcurementThreshold[];
+  selectedSignatory: Record<string, string>;
+  setSelectedSignatory: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  onAdd: (thresholdId: string, allUsers: AppUser[]) => void;
+  onRemove: (thresholdId: string, userId: string) => void;
+}
+
+function SignatoriesSection({ thresholds, selectedSignatory, setSelectedSignatory, onAdd, onRemove }: SignatoriesSectionProps) {
+  const { state } = useStore();
+  const activeUsers = (state.users as AppUser[]).filter(u => u.active);
+
+  if (thresholds.length === 0) return null;
+
+  return (
+    <div className="space-y-4 pt-2">
+      <div>
+        <h3 className="text-base font-bold text-slate-700 flex items-center gap-2">
+          <PenLine className="h-4 w-4 text-slate-500" />
+          قوائم الموقّعين لكل عتبة
+        </h3>
+        <p className="text-xs text-slate-400 mt-0.5">حدّد من يجب أن يوقّع على الطلب حسب عتبة الشراء — أضف أشخاصاً من أي قسم بأي عدد</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4">
+        {thresholds.map(t => {
+          const sigs = t.signatories || [];
+          const pickedId = selectedSignatory[t.id] || "";
+          const alreadyAdded = sigs.map(s => s.userId);
+          const available = activeUsers.filter(u => !alreadyAdded.includes(u.id));
+
+          return (
+            <Card key={t.id} className="shadow-none border border-slate-200">
+              <CardContent className="pt-4 pb-4 px-4 space-y-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold bg-${t.color}-100 text-${t.color}-700 border border-${t.color}-200`}>
+                    {t.name}
+                  </span>
+                  {!t.isEmergency && (
+                    <span className="text-xs text-slate-400 font-mono">
+                      ${t.minAmount.toLocaleString()} — {t.maxAmount ? `$${t.maxAmount.toLocaleString()}` : "∞"}
+                    </span>
+                  )}
+                  {t.isEmergency && <Badge className="text-xs bg-rose-50 text-rose-600 border border-rose-200">طوارئ</Badge>}
+                  <span className="text-xs text-slate-400 mr-auto">{sigs.length} موقّع</span>
+                </div>
+
+                {sigs.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {sigs.map((s, idx) => (
+                      <div key={s.userId} className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-full px-2.5 py-1 text-xs">
+                        <span className="text-slate-400 font-mono text-[10px] shrink-0">{idx + 1}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${ROLE_COLORS[s.role] || "bg-slate-100 text-slate-600"}`}>
+                          {ROLE_AR[s.role] || s.role}
+                        </span>
+                        <span className="text-slate-700 font-medium">{s.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => onRemove(t.id, s.userId)}
+                          className="text-slate-300 hover:text-red-500 transition-colors mr-0.5"
+                          title="إزالة"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">لا يوجد موقّعون — أضف من القائمة أدناه</p>
+                )}
+
+                <div className="flex gap-2 items-center">
+                  <select
+                    value={pickedId}
+                    onChange={e => setSelectedSignatory(prev => ({ ...prev, [t.id]: e.target.value }))}
+                    className="flex-1 border border-slate-200 rounded-md px-2.5 py-1.5 text-sm text-right bg-white focus:outline-none focus:ring-1 focus:ring-teal-300 text-slate-700"
+                    dir="rtl"
+                  >
+                    <option value="">— اختر موظفاً للإضافة —</option>
+                    {available.map(u => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({ROLE_AR[u.role] || u.role} — {u.department})
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => onAdd(t.id, activeUsers)}
+                    disabled={!pickedId}
+                    className="bg-teal-600 hover:bg-teal-700 gap-1 shrink-0"
+                  >
+                    <Plus className="h-4 w-4" />
+                    إضافة
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function StageSettings() {
   const [rules, setRules] = useState<StageRule[]>(loadRules);
   const [saved, setSaved] = useState(false);
@@ -115,6 +236,9 @@ export function StageSettings() {
   });
   const [editingThresholdId, setEditingThresholdId] = useState<string | null>(null);
 
+  // Signatories per threshold
+  const [selectedSignatory, setSelectedSignatory] = useState<Record<string, string>>({});
+
   const handleSaveThresholds = (next: ProcurementThreshold[]) => {
     saveProcThresholds(next);
     setThresholds(next);
@@ -137,6 +261,28 @@ export function StageSettings() {
   const handleUpdateThreshold = (id: string, field: keyof ProcurementThreshold, value: unknown) => {
     handleSaveThresholds(thresholds.map(t => t.id === id ? { ...t, [field]: value } : t));
     setEditingThresholdId(null);
+  };
+
+  const handleAddSignatory = (thresholdId: string, allUsers: AppUser[]) => {
+    const userId = selectedSignatory[thresholdId];
+    if (!userId) return;
+    const user = allUsers.find(u => u.id === userId);
+    if (!user) return;
+    const next = thresholds.map(t => {
+      if (t.id !== thresholdId) return t;
+      const already = (t.signatories || []).some(s => s.userId === userId);
+      if (already) return t;
+      const sig: Signatory = { userId: user.id, name: user.name, role: user.role, department: user.department };
+      return { ...t, signatories: [...(t.signatories || []), sig] };
+    });
+    handleSaveThresholds(next);
+    setSelectedSignatory(prev => ({ ...prev, [thresholdId]: "" }));
+  };
+
+  const handleRemoveSignatory = (thresholdId: string, userId: string) => {
+    handleSaveThresholds(thresholds.map(t =>
+      t.id !== thresholdId ? t : { ...t, signatories: (t.signatories || []).filter(s => s.userId !== userId) }
+    ));
   };
 
   const handleResetThresholds = () => {
@@ -987,6 +1133,15 @@ export function StageSettings() {
         <p className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
           <strong>تنبيه:</strong> تعديل الحدود المالية هنا لا يؤثر على الطلبات المُدخلة مسبقاً — يُطبَّق على الطلبات الجديدة فقط.
         </p>
+
+        {/* ── Signatories per threshold ── */}
+        <SignatoriesSection
+          thresholds={thresholds}
+          selectedSignatory={selectedSignatory}
+          setSelectedSignatory={setSelectedSignatory}
+          onAdd={handleAddSignatory}
+          onRemove={handleRemoveSignatory}
+        />
       </div>
 
       {/* ── Divider ── */}

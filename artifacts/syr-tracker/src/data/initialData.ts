@@ -11,6 +11,13 @@ function syncSetting(key: string, value: unknown): void {
 
 const THRESHOLDS_KEY = "syr_proc_thresholds_v1";
 
+export interface Signatory {
+  userId: string;
+  name: string;
+  role: string;
+  department: string;
+}
+
 export interface ProcurementThreshold {
   id: string;
   name: string;
@@ -18,6 +25,7 @@ export interface ProcurementThreshold {
   maxAmount: number | null; // upper bound (inclusive); null = no upper limit
   isEmergency?: boolean;    // available at any amount, not range-based
   color: string;            // tailwind color token: emerald | blue | amber | orange | red | rose
+  signatories?: Signatory[]; // required signatories for this threshold
 }
 
 export const DEFAULT_PROC_THRESHOLDS: ProcurementThreshold[] = [
