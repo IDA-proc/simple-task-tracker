@@ -270,11 +270,11 @@ export function BudgetView() {
                             الإجمالي:&nbsp;
                             <EditableNum donor={line.donor} code={line.code} field="total" value={line.total} />
                           </div>
-                          <div className="text-slate-400 flex items-center justify-end gap-1">
-                            مصروف يدوي:&nbsp;
+                          <div className="text-slate-400 flex items-center justify-end gap-1" title="مبالغ مصروفة خارج نظام الطلبات (مدفوعات مسبقة أو مباشرة)">
+                            مسبق/خارجي:&nbsp;
                             <EditableNum donor={line.donor} code={line.code} field="spent" value={line.spent} />
                           </div>
-                          {dSpent > 0 && <div className="text-red-500">طلبات مدفوعة: ${dSpent.toLocaleString()}</div>}
+                          {dSpent > 0 && <div className="text-red-500">طلبات مكتملة: ${dSpent.toLocaleString()}</div>}
                           {comm > 0   && <div className="text-amber-600">التزامات: ${comm.toLocaleString()}</div>}
                           <div className={`font-bold ${lAvail < 0 ? "text-red-700" : "text-emerald-700"}`}>
                             متاح: ${lAvail.toLocaleString()}
@@ -305,6 +305,15 @@ export function BudgetView() {
           </Card>
         );
       })}
+
+      {/* Legend */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg px-5 py-3 flex flex-wrap gap-5 text-xs text-slate-600" dir="rtl">
+        <span className="font-semibold text-slate-500 w-full">دليل الألوان:</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-500 inline-block shrink-0" /> <strong>مصروف:</strong> مبالغ مسبقة/خارجية + طلبات مكتملة ومدفوعة (المرحلة 6)</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-400 inline-block shrink-0" /> <strong>التزامات:</strong> طلبات نشطة لم تُدفع بعد (المراحل 1–5)</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-400 inline-block shrink-0" /> <strong>متاح:</strong> الرصيد المتبقي = الإجمالي − المصروف − الالتزامات</span>
+        <span className="flex items-center gap-1.5 text-slate-400"><strong>مسبق/خارجي:</strong> مدفوعات تمت خارج نظام الطلبات (ادخلها يدوياً)</span>
+      </div>
 
       {/* Add budget line dialog */}
       {addingLine && (
@@ -355,7 +364,8 @@ export function BudgetView() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>مصروف سابق (USD)</Label>
+                  <Label>مصروف مسبق/خارجي (USD)</Label>
+                  <p className="text-xs text-slate-400">مبالغ مدفوعة خارج نظام الطلبات</p>
                   <Input
                     type="number"
                     min={0}
