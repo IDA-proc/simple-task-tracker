@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarDays, Pencil, Trash2, Plus, Check, X, FileDown, Download, Upload, CheckCircle, AlertTriangle } from "lucide-react";
-import { exportBudgetTemplate, exportBudgetData, importBudget } from "@/utils/excelIO";
+import { CalendarDays, Pencil, Trash2, Plus, Check, X, FileDown, Download, Upload, CheckCircle, AlertTriangle, BarChart3 } from "lucide-react";
+import { exportBudgetTemplate, exportBudgetData, importBudget, exportManagementReport } from "@/utils/excelIO";
 
 interface ImportResult { added: number; skipped: number; errors: string[]; unknownDonors: string[]; }
 
@@ -194,6 +194,15 @@ export function BudgetView() {
           {canEdit && <p className="text-xs text-slate-400 mt-0.5">انقر على أي قيمة أو وصف لتعديله مباشرة</p>}
         </div>
         <div className="flex flex-wrap gap-2 items-center">
+          <Button
+            variant="outline" size="sm"
+            onClick={() => void exportManagementReport(budgetLines, prs, DONORS)}
+            className="gap-1.5 text-indigo-700 border-indigo-300 hover:bg-indigo-50"
+            title="تصدير تقرير تنفيذي شامل — ملخص + تفاصيل البنود + التجاوزات"
+          >
+            <BarChart3 className="h-4 w-4" />
+            تقرير الإدارة
+          </Button>
           <Button
             variant="outline" size="sm"
             onClick={() => void exportBudgetTemplate(DONORS, budgetLines)}

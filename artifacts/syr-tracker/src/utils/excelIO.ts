@@ -760,3 +760,240 @@ export async function importPRs(
   }
   return { added, skipped, errors, invalidBudgetLines };
 }
+
+// ── MANAGEMENT BUDGET REPORT ──────────────────────────────────────────────────
+
+export async function exportManagementReport(
+  budgetLines: BudgetLine[],
+  prs: PR[],
+  donors: { name: string; start?: string; end?: string }[]
+): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "SYR Tracker";
+  wb.created = new Date();
+
+  const today = new Date().toLocaleDateString("ar-SA", {
+    year: "numeric", month: "long", day: "numeric",
+  });
+  const dateSlug = new Date().toISOString().slice(0, 10);
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  const lineStats = (donor: string, code: string) => {
+    const line      = budgetLines.find(b => b.donor === donor && b.code === code);
+    const manual    = line?.spent ?? 0;
+    const prDone    = prs.filter(p => p.donor === donor && p.code === code && p.stage === 6)
+                        .reduce((s, p) => s + (p.costUSD ?? p.estCost), 0);
+    const committed = prs.filter(p => p.donor === donor && p.code === code && p.stage < 6)
+                        .reduce((s, p) => s + (p.costUSD ?? p.estCost), 0);
+    const totalSpent = manual + prDone;
+    const total      = line?.total ?? 0;
+    const available  = total - totalSpent - committed;
+    const usedPct    = total ? Math.min(100, Math.round(((totalSpent + committed) / total) * 100)) : 0;
+    return { manual, prDone, committed, totalSpent, total, available, usedPct };
+  };
+
+  const statusLabel = (usedPct: number, available: number) => {
+    if (available < 0) return "تجاوز الميزانية ⚠️";
+    if (usedPct >= 85)  return "استخدام مرتفع جداً";
+    if (usedPct >= 60)  return "استخدام مرتفع";
+    return "ضمن الميزانية ✅";
+  };
+
+  type EFill  = ExcelJS.Fill;
+  const redFill:    EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+  const orangeFill: EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF7ED" } };
+  const amberFill:  EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEFCE8" } };
+  const greenFill:  EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } };
+  const whiteFill:  EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
+
+  const rowFill = (usedPct: number, available: number): EFill => {
+    if (available < 0) return redFill;
+    if (usedPct >= 85)  return orangeFill;
+    if (usedPct >= 60)  return amberFill;
+    return whiteFill;
+  };
+
+  const statusFontArgb = (usedPct: number, available: number) => {
+    if (available < 0) return "FF991B1B";
+    if (usedPct >= 85)  return "FF9A3412";
+    if (usedPct >= 60)  return "FF854D0E";
+    return "FF166534";
+  };
+
+  const navyFill:  EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+  const slate700:  EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF334155" } };
+  const deepRed:   EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFB91C1C" } };
+  const lightBlue: EFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8F0FE" } };
+
+  const centerAlign: ExcelJS.Alignment = { horizontal: "center", vertical: "middle" };
+  const rightAlign:  ExcelJS.Alignment = { horizontal: "right",  vertical: "middle" };
+  const hairBorder  = { style: "hair" as const, color: { argb: "FFE2E8F0" } };
+
+  const styleHeader = (row: ExcelJS.Row, fill: EFill = navyFill) => {
+    row.eachCell(c => {
+      c.font      = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill      = fill;
+      c.alignment = centerAlign;
+    });
+    row.height = 22;
+  };
+
+  // ── Sheet 1: Executive Summary ─────────────────────────────────────────────
+  const s1 = wb.addWorksheet("ملخص تنفيذي");
+  s1.views = [{ rightToLeft: true }];
+
+  s1.mergeCells("A1:G1");
+  const t1 = s1.getCell("A1");
+  t1.value     = `تقرير الميزانية التنفيذي — ${today}`;
+  t1.font      = { bold: true, size: 14, color: { argb: "FF1E3A5F" } };
+  t1.alignment = centerAlign;
+  t1.fill      = lightBlue;
+  s1.getRow(1).height = 30;
+  s1.addRow([]);
+
+  styleHeader(s1.addRow(["المانح", "الإجمالي ($)", "المصروف ($)", "الالتزامات ($)", "المتاح ($)", "نسبة الاستخدام", "الحالة"]));
+
+  let gTotal = 0, gSpent = 0, gComm = 0;
+
+  for (const donor of donors) {
+    const dLines = budgetLines.filter(b => b.donor === donor.name);
+    if (!dLines.length) continue;
+
+    const dTotal   = dLines.reduce((s, l) => s + l.total, 0);
+    const dManual  = dLines.reduce((s, l) => s + l.spent, 0);
+    const dPrDone  = prs.filter(p => p.donor === donor.name && p.stage === 6).reduce((s, p) => s + (p.costUSD ?? p.estCost), 0);
+    const dComm    = prs.filter(p => p.donor === donor.name && p.stage < 6) .reduce((s, p) => s + (p.costUSD ?? p.estCost), 0);
+    const dSpent   = dManual + dPrDone;
+    const dAvail   = dTotal - dSpent - dComm;
+    const dPct     = dTotal ? Math.min(100, Math.round(((dSpent + dComm) / dTotal) * 100)) : 0;
+
+    const rf    = rowFill(dPct, dAvail);
+    const label = statusLabel(dPct, dAvail);
+    const fc    = statusFontArgb(dPct, dAvail);
+
+    const row = s1.addRow([donor.name, dTotal, dSpent, dComm, dAvail, `${dPct}%`, label]);
+    row.eachCell((c, i) => {
+      if (i >= 2 && i <= 5) c.numFmt = "#,##0";
+      c.alignment = i === 1 ? rightAlign : centerAlign;
+      c.border    = { bottom: hairBorder };
+      c.fill      = i <= 5 ? whiteFill : rf;
+    });
+    row.getCell(5).font = { bold: true, color: { argb: dAvail < 0 ? "FFB91C1C" : "FF166534" } };
+    row.getCell(7).font = { bold: true, color: { argb: fc } };
+    row.height = 18;
+
+    gTotal += dTotal; gSpent += dSpent; gComm += dComm;
+  }
+
+  s1.addRow([]);
+  const gAvail = gTotal - gSpent - gComm;
+  const gPct   = gTotal ? Math.min(100, Math.round(((gSpent + gComm) / gTotal) * 100)) : 0;
+  const totRow = s1.addRow(["الإجمالي الكلي", gTotal, gSpent, gComm, gAvail, `${gPct}%`, statusLabel(gPct, gAvail)]);
+  styleHeader(totRow, slate700);
+  totRow.eachCell((c, i) => { if (i >= 2 && i <= 5) c.numFmt = "#,##0"; });
+
+  s1.columns = [
+    { width: 22 }, { width: 18 }, { width: 18 },
+    { width: 18 }, { width: 18 }, { width: 16 }, { width: 24 },
+  ];
+
+  // ── Sheet 2: Line Details ──────────────────────────────────────────────────
+  const s2 = wb.addWorksheet("تفاصيل البنود");
+  s2.views = [{ rightToLeft: true }];
+
+  s2.mergeCells("A1:K1");
+  const t2 = s2.getCell("A1");
+  t2.value     = `تفاصيل بنود الميزانية — ${today}`;
+  t2.font      = { bold: true, size: 13, color: { argb: "FF1E3A5F" } };
+  t2.alignment = centerAlign;
+  t2.fill      = lightBlue;
+  s2.getRow(1).height = 26;
+  s2.addRow([]);
+
+  styleHeader(s2.addRow([
+    "المانح", "كود البند", "الوصف",
+    "الإجمالي ($)", "خارجي ($)", "مكتملة ($)", "التزامات ($)",
+    "إجمالي المصروف ($)", "المتاح ($)", "%", "الحالة",
+  ]));
+
+  for (const line of budgetLines) {
+    const { manual, prDone, committed, totalSpent, total, available, usedPct } = lineStats(line.donor, line.code);
+    const rf    = rowFill(usedPct, available);
+    const label = statusLabel(usedPct, available);
+    const fc    = statusFontArgb(usedPct, available);
+
+    const row = s2.addRow([
+      line.donor, line.code, line.desc,
+      total, manual, prDone, committed, totalSpent, available, `${usedPct}%`, label,
+    ]);
+    row.eachCell((c, i) => {
+      if (i >= 4 && i <= 9) c.numFmt = "#,##0";
+      c.alignment = i <= 3 ? rightAlign : centerAlign;
+      c.border    = { bottom: hairBorder };
+      c.fill      = i <= 3 ? (available < 0 ? { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF2F2" } } : whiteFill) : rf;
+    });
+    row.getCell(9).font  = { bold: true, color: { argb: available < 0 ? "FFB91C1C" : "FF166534" } };
+    row.getCell(11).font = { bold: true, color: { argb: fc } };
+    row.height = 18;
+  }
+
+  s2.columns = [
+    { width: 20 }, { width: 14 }, { width: 40 },
+    { width: 16 }, { width: 14 }, { width: 14 }, { width: 16 },
+    { width: 18 }, { width: 16 }, { width: 8  }, { width: 24 },
+  ];
+
+  // ── Sheet 3: Overrun Lines ─────────────────────────────────────────────────
+  const overrunLines = budgetLines.filter(l => lineStats(l.donor, l.code).available < 0);
+
+  const s3 = wb.addWorksheet("تجاوزات الميزانية");
+  s3.views = [{ rightToLeft: true }];
+
+  s3.mergeCells("A1:H1");
+  const t3 = s3.getCell("A1");
+  t3.value     = overrunLines.length > 0
+    ? `⚠️ بنود متجاوِزة للميزانية (${overrunLines.length} بند) — ${today}`
+    : `✅ لا توجد تجاوزات للميزانية — ${today}`;
+  t3.font      = { bold: true, size: 13, color: { argb: overrunLines.length > 0 ? "FF991B1B" : "FF166534" } };
+  t3.alignment = centerAlign;
+  t3.fill      = overrunLines.length > 0 ? redFill : greenFill;
+  s3.getRow(1).height = 26;
+  s3.addRow([]);
+
+  if (overrunLines.length > 0) {
+    styleHeader(s3.addRow([
+      "المانح", "كود البند", "الوصف",
+      "الميزانية ($)", "إجمالي المصروف ($)", "الالتزامات ($)", "المتاح ($)", "الفائض ($)",
+    ]), deepRed);
+
+    for (const line of overrunLines) {
+      const { totalSpent, committed, available } = lineStats(line.donor, line.code);
+      const overBy = Math.abs(available);
+      const row = s3.addRow([
+        line.donor, line.code, line.desc,
+        line.total, totalSpent, committed, available, overBy,
+      ]);
+      row.eachCell((c, i) => {
+        if (i >= 4) c.numFmt = "#,##0";
+        c.alignment = i <= 3 ? rightAlign : centerAlign;
+        c.fill   = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF2F2" } };
+        c.border = { bottom: { style: "hair", color: { argb: "FFFCA5A5" } } };
+      });
+      row.getCell(7).font = { bold: true, color: { argb: "FFB91C1C" } };
+      row.getCell(8).font = { bold: true, color: { argb: "FFB91C1C" } };
+      row.height = 18;
+    }
+  } else {
+    const r = s3.addRow(["لا توجد بنود متجاوِزة للميزانية حالياً ✅"]);
+    r.getCell(1).font      = { bold: true, color: { argb: "FF166534" }, size: 12 };
+    r.getCell(1).alignment = centerAlign;
+  }
+
+  s3.columns = [
+    { width: 20 }, { width: 14 }, { width: 40 },
+    { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 16 },
+  ];
+
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadBuffer(buffer, `SYR_Budget_Report_${dateSlug}.xlsx`);
+}
