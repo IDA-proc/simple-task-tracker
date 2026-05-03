@@ -337,7 +337,7 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
                 <span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span>
               </TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الحالة</TableHead>
-              <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-20">إجراء</TableHead>
+              <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-36">إجراء</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -348,8 +348,9 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
               return (
                 <TableRow
                   key={pr.id}
-                  className={`transition-colors ${late ? "bg-red-50/40 hover:bg-red-50" : "hover:bg-slate-50/60"}`}
+                  className={`transition-colors cursor-pointer ${late ? "bg-red-50/40 hover:bg-red-100" : "hover:bg-blue-50/40"}`}
                   data-testid={`row-pr-${pr.id}`}
+                  onClick={() => onView && onView(pr)}
                 >
                   <TableCell className="font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
@@ -395,28 +396,29 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
                     {pr.procSt && <p className="text-xs text-slate-600 truncate font-medium" title={pr.procSt}>{pr.procSt}</p>}
                     {pr.finSt  && <p className="text-xs text-slate-400 mt-0.5 truncate" title={pr.finSt}>{pr.finSt}</p>}
                   </TableCell>
-                  <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-1">
+                  <TableCell className="text-center" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
                       {onView && (
                         <Button
-                          variant="ghost" size="icon"
-                          onClick={() => onView(pr)}
-                          className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 h-7 w-7"
-                          title="عرض التفاصيل"
+                          variant="outline"
+                          size="sm"
+                          onClick={e => { e.stopPropagation(); onView(pr); }}
+                          className="h-7 px-2 text-xs gap-1 text-slate-600 border-slate-300 hover:bg-slate-100 hover:text-slate-800"
                           data-testid={`btn-view-pr-${pr.id}`}
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3 w-3" />
+                          تفاصيل
                         </Button>
                       )}
                       {onEdit && editable && (
                         <Button
-                          variant="ghost" size="icon"
-                          onClick={() => onEdit(pr)}
-                          className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 h-7 w-7"
-                          title="تعديل"
+                          size="sm"
+                          onClick={e => { e.stopPropagation(); onEdit(pr); }}
+                          className="h-7 px-2 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white"
                           data-testid={`btn-edit-pr-${pr.id}`}
                         >
-                          <Edit className="h-3.5 w-3.5" />
+                          <Edit className="h-3 w-3" />
+                          تعديل
                         </Button>
                       )}
                     </div>
