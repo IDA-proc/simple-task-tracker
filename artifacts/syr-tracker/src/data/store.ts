@@ -110,12 +110,35 @@ export const useStore = () => {
     saveState();
   };
 
+  const updateBudgetLine = (donor: string, code: string, updates: Partial<{ total: number; spent: number; desc: string }>) => {
+    currentState = {
+      ...currentState,
+      budgetLines: currentState.budgetLines.map(b =>
+        b.donor === donor && b.code === code ? { ...b, ...updates } : b
+      ),
+    };
+    saveState();
+  };
+
+  const addBudgetLine = (line: { donor: string; code: string; desc: string; total: number; spent: number }) => {
+    currentState = { ...currentState, budgetLines: [...currentState.budgetLines, line] };
+    saveState();
+  };
+
+  const deleteBudgetLine = (donor: string, code: string) => {
+    currentState = {
+      ...currentState,
+      budgetLines: currentState.budgetLines.filter(b => !(b.donor === donor && b.code === code)),
+    };
+    saveState();
+  };
+
   const resetData = () => {
     currentState = { prs: INITIAL_PRS, budgetLines: INITIAL_BUDGET_LINES, suppliers: INITIAL_SUPPLIERS, locations: INITIAL_LOCATIONS, changelog: [], users: INITIAL_USERS };
     saveState();
   };
 
-  return { state, addPR, updatePR, addSupplier, updateSupplier, addLocation, updateLocation, addChangelog, updateUser, addUser, resetData };
+  return { state, addPR, updatePR, addSupplier, updateSupplier, addLocation, updateLocation, addChangelog, updateUser, addUser, updateBudgetLine, addBudgetLine, deleteBudgetLine, resetData };
 };
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────

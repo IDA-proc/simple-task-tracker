@@ -1,7 +1,13 @@
-import { useStore } from "@/data/store";
+import { useState } from "react";
+import { useStore, useAuth } from "@/data/store";
 import { DONORS } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarDays, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarDays, Pencil, Trash2, Plus, Check, X } from "lucide-react";
 
 function pct(part: number, total: number): number {
   if (total === 0) return 0;
@@ -9,15 +15,138 @@ function pct(part: number, total: number): number {
 }
 
 function healthColor(usedPct: number): { badge: string; dot: string } {
-  if (usedPct >= 100) return { badge: "bg-red-100 text-red-800",    dot: "bg-red-500" };
+  if (usedPct >= 100) return { badge: "bg-red-100 text-red-800",      dot: "bg-red-500" };
   if (usedPct >= 85)  return { badge: "bg-orange-100 text-orange-800", dot: "bg-orange-500" };
-  if (usedPct >= 60)  return { badge: "bg-amber-100 text-amber-800",  dot: "bg-amber-500" };
-  return               { badge: "bg-emerald-100 text-emerald-800",    dot: "bg-emerald-500" };
+  if (usedPct >= 60)  return { badge: "bg-amber-100 text-amber-800",   dot: "bg-amber-500" };
+  return               { badge: "bg-emerald-100 text-emerald-800",     dot: "bg-emerald-500" };
+}
+
+interface EditingLine {
+  donor: string;
+  code: string;
+  field: "total" | "spent" | "desc";
+  value: string;
+}
+
+interface NewLineForm {
+  donor: string;
+  code: string;
+  desc: string;
+  total: string;
+  spent: string;
 }
 
 export function BudgetView() {
-  const { state } = useStore();
+  const { state, updateBudgetLine, addBudgetLine, deleteBudgetLine } = useStore();
+  const { hasPerm } = useAuth();
   const { budgetLines, prs } = state;
+
+  const canEdit = hasPerm("budget", "edit");
+
+  const [editing, setEditing] = useState<EditingLine | null>(null);
+  const [addingLine, setAddingLine] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ donor: string; code: string } | null>(null);
+  const [newLine, setNewLine] = useState<NewLineForm>({ donor: DONORS[0].name, code: "", desc: "", total: "", spent: "0" });
+  const [newLineError, setNewLineError] = useState("");
+
+  const startEdit = (donor: string, code: string, field: EditingLine["field"], current: string | number) => {
+    setEditing({ donor, code, field, value: String(current) });
+  };
+
+  const commitEdit = () => {
+    if (!editing) return;
+    const { donor, code, field, value } = editing;
+    if (field === "total" || field === "spent") {
+      const num = parseFloat(value);
+      if (isNaN(num) || num < 0) { setEditing(null); return; }
+      updateBudgetLine(donor, code, { [field]: num });
+    } else {
+      if (value.trim()) updateBudgetLine(donor, code, { desc: value.trim() });
+    }
+    setEditing(null);
+  };
+
+  const cancelEdit = () => setEditing(null);
+
+  const handleAddLine = () => {
+    setNewLineError("");
+    if (!newLine.code.trim() || !newLine.desc.trim()) { setNewLineError("يرجى ملء الكود والوصف"); return; }
+    const total = parseFloat(newLine.total);
+    if (isNaN(total) || total <= 0) { setNewLineError("أدخل قيمة إجمالية صحيحة"); return; }
+    const dup = budgetLines.find(b => b.donor === newLine.donor && b.code === newLine.code.trim());
+    if (dup) { setNewLineError("هذا الكود موجود مسبقاً لنفس المانح"); return; }
+    addBudgetLine({
+      donor: newLine.donor,
+      code: newLine.code.trim(),
+      desc: newLine.desc.trim(),
+      total,
+      spent: parseFloat(newLine.spent) || 0,
+    });
+    setAddingLine(false);
+    setNewLine({ donor: DONORS[0].name, code: "", desc: "", total: "", spent: "0" });
+  };
+
+  const EditableNum = ({ donor, code, field, value }: { donor: string; code: string; field: "total" | "spent"; value: number }) => {
+    const isMe = editing?.donor === donor && editing.code === code && editing.field === field;
+    if (!canEdit) return <strong className="text-slate-700">${value.toLocaleString()}</strong>;
+    if (isMe) {
+      return (
+        <span className="inline-flex items-center gap-1">
+          <Input
+            autoFocus
+            type="number"
+            min={0}
+            value={editing.value}
+            onChange={e => setEditing({ ...editing, value: e.target.value })}
+            onKeyDown={e => { if (e.key === "Enter") commitEdit(); if (e.key === "Escape") cancelEdit(); }}
+            className="h-6 w-24 text-xs px-1 font-mono text-right"
+          />
+          <button onClick={commitEdit} className="text-emerald-600 hover:text-emerald-700"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={cancelEdit} className="text-slate-400 hover:text-slate-600"><X className="h-3.5 w-3.5" /></button>
+        </span>
+      );
+    }
+    return (
+      <button
+        onClick={() => startEdit(donor, code, field, value)}
+        className="font-bold text-slate-700 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer group inline-flex items-center gap-0.5"
+        title="انقر للتعديل"
+      >
+        ${value.toLocaleString()}
+        <Pencil className="h-2.5 w-2.5 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+      </button>
+    );
+  };
+
+  const EditableDesc = ({ donor, code, value }: { donor: string; code: string; value: string }) => {
+    const isMe = editing?.donor === donor && editing.code === code && editing.field === "desc";
+    if (!canEdit) return <p className="text-sm text-slate-600 leading-snug">{value}</p>;
+    if (isMe) {
+      return (
+        <span className="flex items-center gap-1 w-full">
+          <Input
+            autoFocus
+            value={editing.value}
+            onChange={e => setEditing({ ...editing, value: e.target.value })}
+            onKeyDown={e => { if (e.key === "Enter") commitEdit(); if (e.key === "Escape") cancelEdit(); }}
+            className="h-7 text-sm text-right flex-1"
+          />
+          <button onClick={commitEdit} className="text-emerald-600 hover:text-emerald-700 shrink-0"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={cancelEdit} className="text-slate-400 hover:text-slate-600 shrink-0"><X className="h-3.5 w-3.5" /></button>
+        </span>
+      );
+    }
+    return (
+      <button
+        onClick={() => startEdit(donor, code, "desc", value)}
+        className="text-sm text-slate-600 leading-snug hover:text-blue-700 text-right w-full transition-colors group inline-flex items-center gap-1"
+        title="انقر للتعديل"
+      >
+        {value}
+        <Pencil className="h-2.5 w-2.5 text-blue-400 opacity-0 group-hover:opacity-100 shrink-0" />
+      </button>
+    );
+  };
 
   const donorTotals = DONORS.map(donor => {
     const lines = budgetLines.filter(b => b.donor === donor.name);
@@ -32,7 +161,22 @@ export function BudgetView() {
   }).filter(d => budgetLines.some(b => b.donor === d.name));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir="rtl">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-slate-800">الميزانية</h2>
+          {canEdit && <p className="text-xs text-slate-400 mt-0.5">انقر على أي قيمة أو وصف لتعديله مباشرة</p>}
+        </div>
+        {canEdit && (
+          <Button onClick={() => setAddingLine(true)} className="bg-slate-900 hover:bg-slate-800 gap-2 text-sm">
+            <Plus className="h-4 w-4" />
+            إضافة بند
+          </Button>
+        )}
+      </div>
+
+      {/* Donor summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {donorTotals.map(d => {
           const { badge } = healthColor(d.usedPct);
@@ -50,17 +194,18 @@ export function BudgetView() {
         })}
       </div>
 
+      {/* Per-donor breakdown */}
       {DONORS.map(donorInfo => {
         const donorLines = budgetLines.filter(b => b.donor === donorInfo.name);
         if (donorLines.length === 0) return null;
 
-        const donorTotal  = donorLines.reduce((s, l) => s + l.total, 0);
-        const baseSpent   = donorLines.reduce((s, l) => s + l.spent, 0);
-        const prSpent     = prs.filter(pr => pr.donor === donorInfo.name && pr.stage === 6).reduce((s, pr) => s + (pr.costUSD || 0), 0);
-        const committed   = prs.filter(pr => pr.donor === donorInfo.name && pr.stage < 6).reduce((s, pr) => s + (pr.costUSD || pr.estCost), 0);
-        const totalSpent  = baseSpent + prSpent;
-        const available   = donorTotal - totalSpent - committed;
-        const usedPct     = pct(totalSpent + committed, donorTotal);
+        const donorTotal = donorLines.reduce((s, l) => s + l.total, 0);
+        const baseSpent  = donorLines.reduce((s, l) => s + l.spent, 0);
+        const prSpent    = prs.filter(pr => pr.donor === donorInfo.name && pr.stage === 6).reduce((s, pr) => s + (pr.costUSD || 0), 0);
+        const committed  = prs.filter(pr => pr.donor === donorInfo.name && pr.stage < 6).reduce((s, pr) => s + (pr.costUSD || pr.estCost), 0);
+        const totalSpent = baseSpent + prSpent;
+        const available  = donorTotal - totalSpent - committed;
+        const usedPct    = pct(totalSpent + committed, donorTotal);
         const { badge, dot } = healthColor(usedPct);
 
         return (
@@ -102,34 +247,51 @@ export function BudgetView() {
             <CardContent className="p-0">
               <div className="divide-y divide-slate-50">
                 {donorLines.map(line => {
-                  const dSpent    = prs.filter(pr => pr.donor === line.donor && pr.code === line.code && pr.stage === 6).reduce((s, pr) => s + (pr.costUSD || 0), 0);
-                  const comm      = prs.filter(pr => pr.donor === line.donor && pr.code === line.code && pr.stage < 6).reduce((s, pr) => s + (pr.costUSD || pr.estCost), 0);
-                  const lSpent    = line.spent + dSpent;
-                  const lAvail    = line.total - lSpent - comm;
-                  const lUsedPct  = pct(lSpent + comm, line.total);
-                  const lh        = healthColor(lUsedPct);
+                  const dSpent   = prs.filter(pr => pr.donor === line.donor && pr.code === line.code && pr.stage === 6).reduce((s, pr) => s + (pr.costUSD || 0), 0);
+                  const comm     = prs.filter(pr => pr.donor === line.donor && pr.code === line.code && pr.stage < 6).reduce((s, pr) => s + (pr.costUSD || pr.estCost), 0);
+                  const lSpent   = line.spent + dSpent;
+                  const lAvail   = line.total - lSpent - comm;
+                  const lUsedPct = pct(lSpent + comm, line.total);
+                  const lh       = healthColor(lUsedPct);
 
                   return (
                     <div key={line.code} className="px-5 py-4 hover:bg-slate-50/50 transition-colors">
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-1.5">
                             <span className="font-mono font-bold text-slate-700 text-sm bg-slate-100 px-2 py-0.5 rounded">{line.code}</span>
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${lh.badge}`}>
-                              {lUsedPct}%
-                            </span>
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${lh.badge}`}>{lUsedPct}%</span>
                           </div>
-                          <p className="text-sm text-slate-600 leading-snug">{line.desc}</p>
+                          <EditableDesc donor={line.donor} code={line.code} value={line.desc} />
                         </div>
-                        <div className="text-left font-mono text-xs space-y-1 shrink-0 text-right">
-                          <div className="text-slate-400">الإجمالي: <strong className="text-slate-700">${line.total.toLocaleString()}</strong></div>
-                          {lSpent > 0 && <div className="text-red-600">مصروف: ${lSpent.toLocaleString()}</div>}
+
+                        <div className="text-right font-mono text-xs space-y-1 shrink-0">
+                          <div className="text-slate-400 flex items-center justify-end gap-1">
+                            الإجمالي:&nbsp;
+                            <EditableNum donor={line.donor} code={line.code} field="total" value={line.total} />
+                          </div>
+                          <div className="text-slate-400 flex items-center justify-end gap-1">
+                            مصروف يدوي:&nbsp;
+                            <EditableNum donor={line.donor} code={line.code} field="spent" value={line.spent} />
+                          </div>
+                          {dSpent > 0 && <div className="text-red-500">طلبات مدفوعة: ${dSpent.toLocaleString()}</div>}
                           {comm > 0   && <div className="text-amber-600">التزامات: ${comm.toLocaleString()}</div>}
-                          <div className={`font-bold ${lAvail < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                          <div className={`font-bold ${lAvail < 0 ? "text-red-700" : "text-emerald-700"}`}>
                             متاح: ${lAvail.toLocaleString()}
                           </div>
                         </div>
+
+                        {canEdit && (
+                          <button
+                            onClick={() => setConfirmDelete({ donor: line.donor, code: line.code })}
+                            className="text-slate-300 hover:text-red-500 transition-colors mt-0.5 shrink-0"
+                            title="حذف هذا البند"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
+
                       <div className="h-2 w-full bg-slate-100 rounded-full flex overflow-hidden shadow-inner">
                         <div className="bg-red-500  transition-all duration-500" style={{ width: `${pct(lSpent, line.total)}%` }} />
                         <div className="bg-amber-400 transition-all duration-500" style={{ width: `${pct(comm, line.total)}%` }} />
@@ -143,6 +305,100 @@ export function BudgetView() {
           </Card>
         );
       })}
+
+      {/* Add budget line dialog */}
+      {addingLine && (
+        <Dialog open onOpenChange={() => setAddingLine(false)}>
+          <DialogContent className="max-w-md" dir="rtl">
+            <DialogHeader>
+              <DialogTitle>إضافة بند ميزانية جديد</DialogTitle>
+              <DialogDescription>أضف بند ميزانية جديد لأحد المانحين</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 mt-2">
+              <div className="space-y-1">
+                <Label>المانح</Label>
+                <Select value={newLine.donor} onValueChange={v => setNewLine(p => ({ ...p, donor: v }))}>
+                  <SelectTrigger dir="rtl"><SelectValue /></SelectTrigger>
+                  <SelectContent dir="rtl">
+                    {DONORS.map(d => <SelectItem key={d.name} value={d.name}>{d.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>كود البند</Label>
+                <Input
+                  value={newLine.code}
+                  onChange={e => setNewLine(p => ({ ...p, code: e.target.value }))}
+                  placeholder="مثال: B.1.3"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>الوصف</Label>
+                <Input
+                  value={newLine.desc}
+                  onChange={e => setNewLine(p => ({ ...p, desc: e.target.value }))}
+                  placeholder="وصف البند"
+                  className="text-right"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>الميزانية الإجمالية (USD)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newLine.total}
+                    onChange={e => setNewLine(p => ({ ...p, total: e.target.value }))}
+                    placeholder="0"
+                    dir="ltr"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>مصروف سابق (USD)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={newLine.spent}
+                    onChange={e => setNewLine(p => ({ ...p, spent: e.target.value }))}
+                    placeholder="0"
+                    dir="ltr"
+                  />
+                </div>
+              </div>
+              {newLineError && <p className="text-sm text-red-600 text-right">{newLineError}</p>}
+              <div className="flex gap-2 justify-end pt-1">
+                <Button variant="outline" onClick={() => setAddingLine(false)}>إلغاء</Button>
+                <Button onClick={handleAddLine} className="bg-slate-900 hover:bg-slate-800">إضافة</Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Confirm delete dialog */}
+      {confirmDelete && (
+        <Dialog open onOpenChange={() => setConfirmDelete(null)}>
+          <DialogContent className="max-w-sm" dir="rtl">
+            <DialogHeader>
+              <DialogTitle>تأكيد الحذف</DialogTitle>
+              <DialogDescription>حذف بند الميزانية نهائياً من قاعدة البيانات</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm text-slate-600 mt-2">
+              هل تريد حذف بند <strong className="font-mono">{confirmDelete.code}</strong> من مانح <strong>{confirmDelete.donor}</strong>؟ لا يمكن التراجع عن هذا الإجراء.
+            </p>
+            <div className="flex gap-2 justify-end mt-4">
+              <Button variant="outline" onClick={() => setConfirmDelete(null)}>إلغاء</Button>
+              <Button
+                variant="destructive"
+                onClick={() => { deleteBudgetLine(confirmDelete.donor, confirmDelete.code); setConfirmDelete(null); }}
+              >
+                حذف
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
