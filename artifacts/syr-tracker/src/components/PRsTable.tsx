@@ -7,13 +7,22 @@ import { Input } from "@/components/ui/input";
 import {
   Edit, Eye, Search, X, AlertTriangle, UserCircle,
   ChevronUp, ChevronDown, ChevronsUpDown, Filter, Download, SlidersHorizontal,
+  TrendingUp,
 } from "lucide-react";
+
+export interface BudgetOverrunInfo {
+  committed: number;   // sum of estCost for all PRs on this budget line
+  available: number;   // total - spent
+  overBy: number;      // committed - available  (> 0 means overrun)
+}
 
 interface PRsTableProps {
   prs: PR[];
   userRole: string;
   onEdit?: (pr: PR) => void;
   onView?: (pr: PR) => void;
+  /** Map of "donor||code" → overrun info. Only keys that are actually overrun are present. */
+  budgetOverrun?: Record<string, BudgetOverrunInfo>;
 }
 
 type SortCol = "id" | "date" | "estCost" | "stage" | "reqDelivery";
@@ -84,13 +93,14 @@ function exportToCSV(prs: PR[]) {
   URL.revokeObjectURL(url);
 }
 
-export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
+export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: PRsTableProps) {
   const [search, setSearch] = useState("");
   const [filterDonor, setFilterDonor] = useState("الكل");
   const [filterStage, setFilterStage] = useState("الكل");
   const [filterArea, setFilterArea] = useState("الكل");
   const [filterPerson, setFilterPerson] = useState("الكل");
   const [filterOverdue, setFilterOverdue] = useState(false);
+  const [filterOverrun, setFilterOverrun] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [sortCol, setSortCol] = useState<SortCol | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -142,6 +152,7 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
       pr.personFinance === filterPerson
     );
     if (filterOverdue) list = list.filter(pr => isOverdue(pr, maxStage));
+    if (filterOverrun) list = list.filter(pr => (`${pr.donor}||${pr.code}`) in budgetOverrun);
 
     if (sortCol) {
       list = [...list].sort((a, b) => {
@@ -159,8 +170,24 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
     return list;
   }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterOverdue, sortCol, sortDir, maxStage]);
 
-  const overdueCount = prs.filter(pr => isOverdue(pr, maxStage)).length;
-  const activeFilters = [filterDonor, filterStage, filterArea, filterPerson].filter(f => f !== "الكل").length + (filterOverdue ? 1 : 0);
+  const overdueCount  = prs.filter(pr => isOverdue(pr, maxStage)).length;
+  const overrunCount  = prs.filter(pr => (`${pr.donor}||${pr.code}`) in budgetOverrun).length;
+  const activeFilters = [filterDonor, filterStage, filterArea, filterPerson].filter(f => f !== "الكل").length
+    + (filterOverdue ? 1 : 0) + (filterOverrun ? 1 : 0);
+
+  // Unique overrun budget lines visible to this list
+  const overrunLines = useMemo(() => {
+    const seen = new Set<string>();
+    const lines: Array<{ key: string; donor: string; code: string } & BudgetOverrunInfo> = [];
+    for (const pr of prs) {
+      const key = `${pr.donor}||${pr.code}`;
+      if (!seen.has(key) && key in budgetOverrun) {
+        seen.add(key);
+        lines.push({ key, donor: pr.donor, code: pr.code, ...budgetOverrun[key] });
+      }
+    }
+    return lines;
+  }, [prs, budgetOverrun]);
 
   const stageLabel = (stage: number) => stageRules.find(r => r.stage === stage)?.label ?? `مرحلة ${stage}`;
   const stageColor = (stage: number) => {
@@ -183,6 +210,32 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
 
   return (
     <div className="space-y-3">
+
+      {/* ── Budget overrun banner ── */}
+      {overrunLines.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 space-y-2">
+          <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
+            <TrendingUp className="h-4 w-4 shrink-0" />
+            تجاوز الميزانية — {overrunLines.length} {overrunLines.length === 1 ? "بند" : "بنود"}
+          </div>
+          <div className="grid gap-1.5">
+            {overrunLines.map(l => (
+              <div key={l.key} className="flex items-center gap-3 text-xs bg-white/70 border border-red-100 rounded-lg px-3 py-2">
+                <span className="font-bold text-slate-700">{l.donor}</span>
+                <span className="font-mono text-slate-500">{l.code}</span>
+                <span className="text-slate-400">·</span>
+                <span className="text-slate-600">ملتزم: <span className="font-mono font-semibold text-red-700">${l.committed.toLocaleString()}</span></span>
+                <span className="text-slate-400">·</span>
+                <span className="text-slate-600">متاح: <span className="font-mono font-semibold text-slate-700">${l.available.toLocaleString()}</span></span>
+                <span className="mr-auto bg-red-100 text-red-700 font-bold font-mono px-2 py-0.5 rounded-full text-xs">
+                  +${l.overBy.toLocaleString()} زيادة
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Search + action row ── */}
       <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
         <div className="relative flex-1 min-w-0">
@@ -225,12 +278,18 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
           تصدير
         </Button>
 
-        <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500">
+        <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500 flex-wrap">
           <span className="font-mono font-bold text-slate-700">{filtered.length}</span> طلب
           {overdueCount > 0 && (
             <span className="flex items-center gap-1 text-red-600 font-medium">
               <AlertTriangle className="h-3.5 w-3.5" />
               {overdueCount} متأخر
+            </span>
+          )}
+          {overrunCount > 0 && (
+            <span className="flex items-center gap-1 text-red-700 font-medium">
+              <TrendingUp className="h-3.5 w-3.5" />
+              {overrunCount} تجاوز ميزانية
             </span>
           )}
         </div>
@@ -289,16 +348,30 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
               </select>
             </div>
           </div>
-          <label className="flex items-center gap-2 cursor-pointer w-fit">
-            <input
-              type="checkbox"
-              checked={filterOverdue}
-              onChange={e => setFilterOverdue(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-red-600"
-            />
-            <span className="text-sm text-slate-600 font-medium">المتأخرات فقط</span>
-            {overdueCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overdueCount}</span>}
-          </label>
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2 cursor-pointer w-fit">
+              <input
+                type="checkbox"
+                checked={filterOverdue}
+                onChange={e => setFilterOverdue(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-red-600"
+              />
+              <span className="text-sm text-slate-600 font-medium">المتأخرات فقط</span>
+              {overdueCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overdueCount}</span>}
+            </label>
+            {Object.keys(budgetOverrun).length > 0 && (
+              <label className="flex items-center gap-2 cursor-pointer w-fit">
+                <input
+                  type="checkbox"
+                  checked={filterOverrun}
+                  onChange={e => setFilterOverrun(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-red-700"
+                />
+                <span className="text-sm text-slate-600 font-medium">تجاوز الميزانية فقط</span>
+                {overrunCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overrunCount}</span>}
+              </label>
+            )}
+          </div>
         </div>
       )}
 
@@ -345,16 +418,27 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
               const late = isOverdue(pr, maxStage);
               const editable = canEdit(userRole, pr);
               const hasPersons = pr.personPrograms || pr.personProcurement || pr.personLogistics || pr.personFinance;
+              const overrun = budgetOverrun[`${pr.donor}||${pr.code}`];
               return (
                 <TableRow
                   key={pr.id}
-                  className={`transition-colors cursor-pointer ${late ? "bg-red-50/40 hover:bg-red-100" : "hover:bg-blue-50/40"}`}
+                  className={`transition-colors cursor-pointer ${
+                    overrun ? "bg-red-50/30 hover:bg-red-50" :
+                    late    ? "bg-orange-50/30 hover:bg-orange-50" :
+                              "hover:bg-blue-50/40"
+                  }`}
                   data-testid={`row-pr-${pr.id}`}
                   onClick={() => onView && onView(pr)}
                 >
                   <TableCell className="font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      {late && <AlertTriangle className="h-3 w-3 text-red-500 shrink-0" title="متأخر عن موعد التسليم" />}
+                      {overrun && (
+                        <TrendingUp
+                          className="h-3 w-3 text-red-500 shrink-0"
+                          title={`تجاوز الميزانية: ملتزم $${overrun.committed.toLocaleString()} من متاح $${overrun.available.toLocaleString()}`}
+                        />
+                      )}
+                      {late && <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" title="متأخر عن موعد التسليم" />}
                       {pr.id}
                     </div>
                   </TableCell>
@@ -363,14 +447,21 @@ export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
                     <div className="flex flex-col gap-0.5">
                       <span className="text-sm font-semibold text-slate-800">{pr.donor}</span>
                       <span className="text-xs text-slate-400 font-mono">{pr.code}</span>
+                      {overrun && (
+                        <span className="text-xs text-red-600 font-semibold">
+                          ملتزم ${overrun.committed.toLocaleString()} / متاح ${overrun.available.toLocaleString()}
+                        </span>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="max-w-[180px]">
                     <p className="text-sm text-slate-700 truncate" title={pr.desc}>{pr.desc}</p>
                     {pr.center && <p className="text-xs text-slate-400 mt-0.5">{pr.area} — {pr.center}</p>}
                   </TableCell>
-                  <TableCell className="font-mono text-sm font-semibold text-slate-800 whitespace-nowrap">
-                    ${(pr.costUSD || pr.estCost).toLocaleString()}
+                  <TableCell className="font-mono text-sm font-semibold whitespace-nowrap">
+                    <span className={overrun ? "text-red-700" : "text-slate-800"}>
+                      ${(pr.costUSD || pr.estCost).toLocaleString()}
+                    </span>
                     {pr.costUSD && pr.costUSD !== pr.estCost && (
                       <span className="block text-xs text-slate-400 font-normal">تقدير: ${pr.estCost.toLocaleString()}</span>
                     )}

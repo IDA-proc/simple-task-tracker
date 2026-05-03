@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { Button } from "@/components/ui/button";
-import { PRsTable } from "./PRsTable";
+import { PRsTable, BudgetOverrunInfo } from "./PRsTable";
 import { PRForm } from "./PRForm";
 import { EditPRModal } from "./EditPRModal";
 import { PRDetailModal } from "./PRDetailModal";
@@ -88,6 +88,25 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     if (!stageFilter) return state.prs;
     return state.prs.filter(p => stageFilter(p.stage));
   }, [state.prs, activeTab]);
+
+  // Compute budget overrun: sum all PR estCosts per donor+code vs what's available
+  const budgetOverrun = useMemo(() => {
+    const committed: Record<string, number> = {};
+    for (const pr of state.prs) {
+      const key = `${pr.donor}||${pr.code}`;
+      committed[key] = (committed[key] ?? 0) + pr.estCost;
+    }
+    const result: Record<string, BudgetOverrunInfo> = {};
+    for (const line of state.budgetLines) {
+      const key = `${line.donor}||${line.code}`;
+      const c = committed[key] ?? 0;
+      const available = line.total - line.spent;
+      if (c > available) {
+        result[key] = { committed: c, available, overBy: c - available };
+      }
+    }
+    return result;
+  }, [state.prs, state.budgetLines]);
 
   const handlePRImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -326,6 +345,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               userRole={role}
               onEdit={canEdit ? pr => setEditingPR(pr) : undefined}
               onView={pr => setViewingPR(pr)}
+              budgetOverrun={budgetOverrun}
             />
           ) : (
             <KanbanView
