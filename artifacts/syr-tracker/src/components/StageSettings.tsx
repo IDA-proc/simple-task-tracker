@@ -46,6 +46,11 @@ function loadRules(): StageRule[] {
 
 function saveRules(rules: StageRule[]) {
   localStorage.setItem(STAGE_SETTINGS_KEY, JSON.stringify(rules));
+  fetch("/api/syr/settings/stageRules", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value: rules }),
+  }).catch(() => {});
 }
 
 function renumber(rules: StageRule[]): StageRule[] {

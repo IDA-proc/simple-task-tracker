@@ -1,3 +1,12 @@
+// ─── Settings API sync helper ─────────────────────────────────────────────────
+function syncSetting(key: string, value: unknown): void {
+  fetch(`/api/syr/settings/${key}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  }).catch(() => {});
+}
+
 // ─── Procurement Thresholds ────────────────────────────────────────────────────
 
 const THRESHOLDS_KEY = "syr_proc_thresholds_v1";
@@ -32,6 +41,7 @@ export function loadProcThresholds(): ProcurementThreshold[] {
 
 export function saveProcThresholds(list: ProcurementThreshold[]): void {
   localStorage.setItem(THRESHOLDS_KEY, JSON.stringify(list));
+  syncSetting("procThresholds", list);
 }
 
 /** Returns the best-matched threshold for a given amount (non-emergency only) */
@@ -119,6 +129,7 @@ export function loadDeptStaff(): DeptStaff {
 
 export function saveDeptStaff(staff: DeptStaff): void {
   localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
+  syncSetting("deptStaff", staff);
 }
 
 export interface BudgetLine {
@@ -169,6 +180,7 @@ export function loadSupplierCategories(): string[] {
 
 export function saveSupplierCategories(cats: string[]): void {
   localStorage.setItem(CATS_KEY, JSON.stringify(cats));
+  syncSetting("supplierCategories", cats);
 }
 
 // ─── Procurement Statuses ───────────────────────────────────────────────────
@@ -197,6 +209,7 @@ export function loadProcStatuses(): string[] {
 
 export function saveProcStatuses(list: string[]): void {
   localStorage.setItem(PROC_ST_KEY, JSON.stringify(list));
+  syncSetting("procStatuses", list);
 }
 
 // ─── Finance / Cash Statuses ────────────────────────────────────────────────
@@ -221,6 +234,7 @@ export function loadFinStatuses(): string[] {
 
 export function saveFinStatuses(list: string[]): void {
   localStorage.setItem(FIN_ST_KEY, JSON.stringify(list));
+  syncSetting("finStatuses", list);
 }
 
 export interface Location {

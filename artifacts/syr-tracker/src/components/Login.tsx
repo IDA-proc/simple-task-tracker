@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "@/data/store";
-import { useStore } from "@/data/store";
+import { useAuth, useStore } from "@/data/store";
 import { ROLE_COLORS, ROLE_ARABIC } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,30 +8,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
-  const { login } = useAuth();
-  const { state } = useStore();
+  const { login }  = useAuth();
+  const { state }  = useStore();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [error, setError] = useState("");
+  const [error,    setError]    = useState("");
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    // Always re-read from localStorage so newly added users work immediately
-    // (handles cross-tab and same-session additions without page reload)
-    let users = state.users;
-    try {
-      const raw = localStorage.getItem("syr_tracker_data_v3");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed?.users) && parsed.users.length > 0) {
-          users = parsed.users;
-        }
-      }
-    } catch { /* fallback to in-memory state */ }
-
-    const found = users.find(
+    const found = state.users.find(
       u => u.username === username.trim() && u.password === password && u.active
     );
     if (!found) {
