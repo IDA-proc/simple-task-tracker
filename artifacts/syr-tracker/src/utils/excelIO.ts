@@ -522,6 +522,16 @@ function makeLocRefSheet(locations: Location[]): XLSX.WorkSheet {
   return ws;
 }
 
+/** Convert 1-indexed column number to Excel letter(s): 1→A, 26→Z, 27→AA */
+function excelColLetter(n: number): string {
+  let s = "";
+  while (n > 0) {
+    s = String.fromCharCode(64 + (n % 26 || 26)) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
 export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location[]) {
   const uniqueDonors  = [...new Set(budgetLines.map(b => b.donor))];
   const donorCodes: Record<string, string[]> = {};
@@ -529,30 +539,64 @@ export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Lo
     if (!donorCodes[b.donor]) donorCodes[b.donor] = [];
     donorCodes[b.donor].push(b.code);
   }
-  const allCodes      = [...new Set(budgetLines.map(b => b.code))];
   const uniqueAreas   = [...new Set(locations.filter(l => l.active).map(l => l.area))];
   const activeCenters = locations.filter(l => l.active).map(l => l.name);
+  const maxCodeRows   = Math.max(...uniqueDonors.map(d => donorCodes[d]?.length ?? 0), 0);
+
+  // ── Column layout in "قوائم" sheet (1-indexed) ─────────────────────────────
+  // Col 1 (A): donor names list               → col A dropdown
+  // Col 2..N+1 (B..): per-donor code columns  → cascading col B dropdown
+  //   Row 1 of each code col = donor name (so MATCH can find the right column)
+  //   Rows 2+ = that donor's codes
+  // Col N+2: unique area names                → col C dropdown
+  // Col N+3: all center names                 → col D dropdown
+  const donorNamesCol  = 1;
+  const codeColStart   = 2;                               // B = first donor
+  const areasColNum    = codeColStart + uniqueDonors.length;   // after last donor col
+  const centersColNum  = areasColNum + 1;
+  const areasColLetter   = excelColLetter(areasColNum);
+  const centersColLetter = excelColLetter(centersColNum);
+
+  const maxRows = Math.max(
+    uniqueDonors.length,
+    maxCodeRows,
+    uniqueAreas.length,
+    activeCenters.length,
+    1
+  );
 
   const wb = new ExcelJS.Workbook();
 
-  // ── قوائم: raw data source for all dropdowns ────────────────────────────────
-  // Layout: col A = donors | col B = all codes | col C = areas | col D = centers
+  // ── ورقة "قوائم" ─────────────────────────────────────────────────────────
   const listsWs = wb.addWorksheet("قوائم");
-  const maxRows = Math.max(uniqueDonors.length, allCodes.length, uniqueAreas.length, activeCenters.length);
-  for (let r = 0; r < maxRows; r++) {
-    listsWs.addRow([
-      uniqueDonors[r]  ?? "",
-      allCodes[r]      ?? "",
-      uniqueAreas[r]   ?? "",
-      activeCenters[r] ?? "",
-    ]);
-  }
-  const donorRows   = uniqueDonors.length;
-  const codeRows    = allCodes.length;
-  const areaRows    = uniqueAreas.length;
-  const centerRows  = activeCenters.length;
 
-  // ── طلبات الشراء: main data entry sheet ────────────────────────────────────
+  // Row 1: donor names as column headers (B1, C1, D1…) — used by MATCH for cascading
+  {
+    const r = listsWs.getRow(1);
+    r.getCell(donorNamesCol).value = null;                 // A1 intentionally blank
+    uniqueDonors.forEach((donor, i) => {
+      r.getCell(codeColStart + i).value = donor;
+    });
+    r.commit();
+  }
+
+  // Rows 2+: donor list in col A; codes per donor in B, C…; areas & centers at end
+  for (let i = 0; i < maxRows; i++) {
+    const r = listsWs.getRow(i + 2);
+    r.getCell(donorNamesCol).value = uniqueDonors[i] ?? null;
+    uniqueDonors.forEach((donor, d) => {
+      r.getCell(codeColStart + d).value = donorCodes[donor]?.[i] ?? null;
+    });
+    r.getCell(areasColNum).value   = uniqueAreas[i]   ?? null;
+    r.getCell(centersColNum).value = activeCenters[i] ?? null;
+    r.commit();
+  }
+
+  const donorListEnd  = uniqueDonors.length + 1;   // row end for donor list (col A)
+  const areaListEnd   = uniqueAreas.length   + 1;
+  const centerListEnd = activeCenters.length + 1;
+
+  // ── ورقة "طلبات الشراء" ─────────────────────────────────────────────────
   const ws = wb.addWorksheet("طلبات الشراء");
   ws.columns = [
     { header: "المانح",                              key: "donor",  width: 20 },
@@ -568,7 +612,7 @@ export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Lo
   const firstLoc  = locations.find(l => l.active);
   ws.addRow([
     firstLine?.donor || uniqueDonors[0] || "",
-    firstLine?.code  || allCodes[0]     || "",
+    firstLine?.code  || donorCodes[uniqueDonors[0]]?.[0] || "",
     firstLoc?.area   || uniqueAreas[0]  || "",
     firstLoc?.name   || activeCenters[0] || "",
     "اسم مقدم الطلب",
@@ -577,28 +621,46 @@ export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Lo
     new Date().toISOString().slice(0, 10),
   ]);
 
-  // ── Data validations ────────────────────────────────────────────────────────
+  // ── Data Validations ─────────────────────────────────────────────────────
+  // Col A: donor dropdown from col A of قوائم (rows 2 onward)
   ws.dataValidations.add("A2:A1001", {
     type: "list", allowBlank: false,
-    formulae: [`'قوائم'!$A$1:$A$${donorRows}`],
+    formulae: [`'قوائم'!$A$2:$A$${donorListEnd}`],
     showErrorMessage: true, errorStyle: "error",
-    errorTitle: "مانح غير صحيح", error: "اختر المانح من القائمة المنسدلة",
+    errorTitle: "مانح غير صحيح",
+    error: "اختر المانح من القائمة المنسدلة",
   });
+
+  // Col B: CASCADING dropdown — MATCH finds the column for the selected donor (row 1),
+  // then INDIRECT builds a reference to codes in rows 2+ of that column.
+  // Formula: INDIRECT("'قوائم'!$"&MID(ADDRESS(1,MATCH(A2,'قوائم'!$1:$1,0)),2,1)&"$2:$"& ... &"$1000")
+  // MID(ADDRESS(1,N),2,1) extracts the single column letter (works for A–Z, i.e. ≤26 donors).
+  const cascadeF =
+    `INDIRECT("'قوائم'!$"` +
+    `&MID(ADDRESS(1,MATCH(A2,'قوائم'!$1:$1,0)),2,1)` +
+    `&"$2:$"` +
+    `&MID(ADDRESS(1,MATCH(A2,'قوائم'!$1:$1,0)),2,1)` +
+    `&"$1000")`;
   ws.dataValidations.add("B2:B1001", {
     type: "list", allowBlank: false,
-    formulae: [`'قوائم'!$B$1:$B$${codeRows}`],
+    formulae: [cascadeF],
     showErrorMessage: true, errorStyle: "error",
-    errorTitle: "كود غير صحيح", error: "اختر الكود من القائمة — تأكد من تطابقه مع المانح",
+    errorTitle: "كود غير صحيح",
+    error: "اختر المانح في العمود A أولاً — ستظهر كوداته تلقائياً هنا",
   });
+
+  // Col C: area dropdown
   ws.dataValidations.add("C2:C1001", {
     type: "list", allowBlank: true,
-    formulae: [`'قوائم'!$C$1:$C$${areaRows}`],
+    formulae: [`'قوائم'!$${areasColLetter}$2:$${areasColLetter}$${areaListEnd}`],
     showErrorMessage: true, errorStyle: "warning",
     errorTitle: "منطقة غير موجودة", error: "اختر المنطقة من القائمة",
   });
+
+  // Col D: center dropdown
   ws.dataValidations.add("D2:D1001", {
     type: "list", allowBlank: true,
-    formulae: [`'قوائم'!$D$1:$D$${centerRows}`],
+    formulae: [`'قوائم'!$${centersColLetter}$2:$${centersColLetter}$${centerListEnd}`],
     showErrorMessage: true, errorStyle: "warning",
     errorTitle: "موقع غير موجود", error: "اختر موقع التسليم من القائمة",
   });
