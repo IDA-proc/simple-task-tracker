@@ -16,9 +16,6 @@ interface EditPRModalProps {
   suppliers: Supplier[];
 }
 
-const PROC_STATUSES = loadProcStatuses();
-const FIN_STATUSES  = loadFinStatuses();
-
 const ROLE_SECTION_COLORS: Record<string, { header: string; border: string; dot: string }> = {
   Programs:    { header: "text-blue-800",   border: "border-blue-100",   dot: "bg-blue-500" },
   Procurement: { header: "text-orange-800", border: "border-orange-100", dot: "bg-orange-500" },
@@ -86,7 +83,9 @@ function StaffSelect({
 
 export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: EditPRModalProps) {
   const [formData, setFormData] = useState<Partial<PR>>({ ...pr });
-  const staff = loadDeptStaff();
+  const staff        = loadDeptStaff();
+  const PROC_STATUSES = loadProcStatuses();
+  const FIN_STATUSES  = loadFinStatuses();
 
   const handle = (field: keyof PR, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
