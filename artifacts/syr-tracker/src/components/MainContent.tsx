@@ -233,7 +233,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => exportPRsTemplate(state.budgetLines, state.locations)}
+                    onClick={() => void exportPRsTemplate(state.budgetLines, state.locations)}
                     className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
                     title="تحميل نموذج Excel — يتضمن ورقة مرجعية ببنود الميزانية والمواقع الصحيحة"
                   >

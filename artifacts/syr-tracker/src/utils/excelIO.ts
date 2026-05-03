@@ -1,5 +1,21 @@
 import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import type { Location, Supplier, BudgetLine, PR } from "@/data/initialData";
+
+/** Trigger a browser file download from an ArrayBuffer */
+function downloadBuffer(buffer: ArrayBuffer, filename: string) {
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export interface BudgetImportResult {
   added: BudgetLine[];
@@ -335,32 +351,51 @@ function makeDonorRefSheet(
   return ws;
 }
 
-export function exportBudgetTemplate(
+export async function exportBudgetTemplate(
   knownDonors: { name: string; start?: string; end?: string }[],
   existingLines: BudgetLine[]
 ) {
-  const firstDonor = knownDonors[0]?.name || "DONOR-NAME";
-  const ws = makeSheet(BUD_HEADERS, [
-    [firstDonor, "X.1.1", "وصف البند", 50000, 0],
-  ]);
+  const wb = new ExcelJS.Workbook();
 
-  // Donor dropdown in column A (inline list — donors are few)
-  const donorList = knownDonors.map(d => d.name).join(",");
-  addValidations(ws, [
-    {
-      sqref: "A2:A1001",
-      formula1: `"${donorList}"`,
-      errorTitle: "مانح غير صحيح",
-      error: `الأسماء المتاحة: ${donorList}`,
-      errorStyle: "stop",
-    },
-  ]);
+  // ── قوائم: data source for dropdowns (hidden-ish, col A = donor names) ──
+  const listsWs = wb.addWorksheet("قوائم");
+  knownDonors.forEach((d, i) => {
+    listsWs.getCell(i + 1, 1).value = d.name;
+  });
 
-  const refWs = makeDonorRefSheet(knownDonors, existingLines);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "الميزانية");
-  XLSX.utils.book_append_sheet(wb, refWs, "مرجع — الماندون");
-  download(wb, "template_budget.xlsx");
+  // ── Main: بيانات الميزانية ──
+  const ws = wb.addWorksheet("الميزانية");
+  ws.columns = [
+    { header: "المانح",                       key: "donor", width: 22 },
+    { header: "كود البند",                    key: "code",  width: 14 },
+    { header: "الوصف",                        key: "desc",  width: 40 },
+    { header: "الميزانية الإجمالية (USD)",    key: "total", width: 24 },
+    { header: "المصروف المسبق / الخارجي (USD)", key: "spent", width: 28 },
+  ];
+  ws.addRow([knownDonors[0]?.name || "DONOR", "X.1.1", "وصف البند", 50000, 0]);
+
+  // Donor dropdown — column A
+  ws.dataValidations.add("A2:A1001", {
+    type: "list",
+    allowBlank: false,
+    formulae: [`'قوائم'!$A$1:$A$${knownDonors.length}`],
+    showErrorMessage: true,
+    errorStyle: "error",
+    errorTitle: "مانح غير صحيح",
+    error: `الأسماء المتاحة: ${knownDonors.map(d => d.name).join(" | ")}`,
+  });
+
+  // ── Ref: مرجع الماندون ──
+  const refWs = wb.addWorksheet("مرجع — الماندون");
+  refWs.addRow(["⚠️ استخدم الأسماء بالضبط كما تظهر في عمود المانح", "", "", ""]);
+  refWs.addRow(["اسم المانح", "بداية المشروع", "نهاية المشروع", "الكودات الموجودة حالياً"]);
+  for (const d of knownDonors) {
+    const codes = existingLines.filter(b => b.donor === d.name).map(b => b.code).join(" | ");
+    refWs.addRow([d.name, d.start || "—", d.end || "—", codes || "لا توجد بنود بعد"]);
+  }
+
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadBuffer(buffer, "template_budget.xlsx");
 }
 
 export function exportBudgetData(
@@ -487,75 +522,105 @@ function makeLocRefSheet(locations: Location[]): XLSX.WorkSheet {
   return ws;
 }
 
-export function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location[]) {
+export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location[]) {
+  const uniqueDonors  = [...new Set(budgetLines.map(b => b.donor))];
+  const donorCodes: Record<string, string[]> = {};
+  for (const b of budgetLines) {
+    if (!donorCodes[b.donor]) donorCodes[b.donor] = [];
+    donorCodes[b.donor].push(b.code);
+  }
+  const allCodes      = [...new Set(budgetLines.map(b => b.code))];
+  const uniqueAreas   = [...new Set(locations.filter(l => l.active).map(l => l.area))];
+  const activeCenters = locations.filter(l => l.active).map(l => l.name);
+
+  const wb = new ExcelJS.Workbook();
+
+  // ── قوائم: raw data source for all dropdowns ────────────────────────────────
+  // Layout: col A = donors | col B = all codes | col C = areas | col D = centers
+  const listsWs = wb.addWorksheet("قوائم");
+  const maxRows = Math.max(uniqueDonors.length, allCodes.length, uniqueAreas.length, activeCenters.length);
+  for (let r = 0; r < maxRows; r++) {
+    listsWs.addRow([
+      uniqueDonors[r]  ?? "",
+      allCodes[r]      ?? "",
+      uniqueAreas[r]   ?? "",
+      activeCenters[r] ?? "",
+    ]);
+  }
+  const donorRows   = uniqueDonors.length;
+  const codeRows    = allCodes.length;
+  const areaRows    = uniqueAreas.length;
+  const centerRows  = activeCenters.length;
+
+  // ── طلبات الشراء: main data entry sheet ────────────────────────────────────
+  const ws = wb.addWorksheet("طلبات الشراء");
+  ws.columns = [
+    { header: "المانح",                              key: "donor",  width: 20 },
+    { header: "كود البند",                           key: "code",   width: 14 },
+    { header: "المنطقة",                             key: "area",   width: 18 },
+    { header: "موقع التسليم",                        key: "center", width: 28 },
+    { header: "مقدم الطلب",                          key: "req",    width: 22 },
+    { header: "الوصف التفصيلي",                      key: "desc",   width: 42 },
+    { header: "التكلفة التقديرية (USD)",              key: "cost",   width: 22 },
+    { header: "تاريخ التسليم المطلوب (YYYY-MM-DD)",  key: "date",   width: 32 },
+  ];
   const firstLine = budgetLines[0];
   const firstLoc  = locations.find(l => l.active);
-  const ws = makeSheet(PR_HEADERS, [
-    [
-      firstLine?.donor  || "اسم المانح",
-      firstLine?.code   || "كود البند",
-      firstLoc?.area    || "المنطقة",
-      firstLoc?.name    || "موقع التسليم",
-      "اسم مقدم الطلب",
-      "وصف تفصيلي للطلب...",
-      5000,
-      new Date().toISOString().slice(0, 10),
-    ],
+  ws.addRow([
+    firstLine?.donor || uniqueDonors[0] || "",
+    firstLine?.code  || allCodes[0]     || "",
+    firstLoc?.area   || uniqueAreas[0]  || "",
+    firstLoc?.name   || activeCenters[0] || "",
+    "اسم مقدم الطلب",
+    "وصف تفصيلي للطلب...",
+    5000,
+    new Date().toISOString().slice(0, 10),
   ]);
 
-  // Build the lists sheet and get the named ranges
-  const { ws: listsWs, names } = makeListsSheet(budgetLines, locations);
+  // ── Data validations ────────────────────────────────────────────────────────
+  ws.dataValidations.add("A2:A1001", {
+    type: "list", allowBlank: false,
+    formulae: [`'قوائم'!$A$1:$A$${donorRows}`],
+    showErrorMessage: true, errorStyle: "error",
+    errorTitle: "مانح غير صحيح", error: "اختر المانح من القائمة المنسدلة",
+  });
+  ws.dataValidations.add("B2:B1001", {
+    type: "list", allowBlank: false,
+    formulae: [`'قوائم'!$B$1:$B$${codeRows}`],
+    showErrorMessage: true, errorStyle: "error",
+    errorTitle: "كود غير صحيح", error: "اختر الكود من القائمة — تأكد من تطابقه مع المانح",
+  });
+  ws.dataValidations.add("C2:C1001", {
+    type: "list", allowBlank: true,
+    formulae: [`'قوائم'!$C$1:$C$${areaRows}`],
+    showErrorMessage: true, errorStyle: "warning",
+    errorTitle: "منطقة غير موجودة", error: "اختر المنطقة من القائمة",
+  });
+  ws.dataValidations.add("D2:D1001", {
+    type: "list", allowBlank: true,
+    formulae: [`'قوائم'!$D$1:$D$${centerRows}`],
+    showErrorMessage: true, errorStyle: "warning",
+    errorTitle: "موقع غير موجود", error: "اختر موقع التسليم من القائمة",
+  });
 
-  // Cascading dropdown: col B uses INDIRECT to show only codes for the chosen donor.
-  // The INDIRECT formula converts the donor name (e.g. "GH-2612") to the named-range
-  // name (e.g. "SYR_GH_2612") by replacing non-alphanumeric characters with "_".
-  const cascadeFormula =
-    `INDIRECT("SYR_"&SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(A2,"-","_")," ","_"),".","_"),"/","_"))`;
+  // ── مرجع — بنود الميزانية ───────────────────────────────────────────────────
+  const budRef = wb.addWorksheet("مرجع — بنود الميزانية");
+  budRef.addRow(["⚠️ استخدم قيم المانح والكود بالضبط كما تظهر هنا", "", "", "", ""]);
+  budRef.addRow(["المانح", "كود البند", "وصف البند", "الميزانية الإجمالية ($)", "المتاح التقريبي ($)"]);
+  for (const b of budgetLines) {
+    budRef.addRow([b.donor, b.code, b.desc, b.total, Math.max(0, b.total - b.spent)]);
+  }
 
-  addValidations(ws, [
-    {
-      sqref: "A2:A1001",
-      formula1: "SYR_Donors",
-      errorTitle: "مانح غير صحيح",
-      error: "اختر المانح من القائمة المنسدلة",
-      errorStyle: "stop",
-    },
-    {
-      sqref: "B2:B1001",
-      formula1: cascadeFormula,
-      errorTitle: "كود غير صحيح",
-      error: "اختر المانح أولاً ثم اختر الكود من القائمة",
-      errorStyle: "stop",
-    },
-    {
-      sqref: "C2:C1001",
-      formula1: "SYR_Areas",
-      errorTitle: "منطقة غير موجودة",
-      error: "اختر المنطقة من القائمة",
-      errorStyle: "warning",
-    },
-    {
-      sqref: "D2:D1001",
-      formula1: "SYR_Centers",
-      errorTitle: "موقع غير موجود",
-      error: "اختر موقع التسليم من القائمة",
-      errorStyle: "warning",
-    },
-  ]);
+  // ── مرجع — المواقع ──────────────────────────────────────────────────────────
+  const locRef = wb.addWorksheet("مرجع — المواقع");
+  locRef.addRow(["⚠️ استخدم قيم المنطقة والموقع بالضبط كما تظهر هنا", "", "", ""]);
+  locRef.addRow(["المنطقة", "اسم الموقع", "النوع", "المانح المرتبط"]);
+  for (const l of locations.filter(loc => loc.active)) {
+    locRef.addRow([l.area, l.name, l.type, l.donor !== "none" ? l.donor : "—"]);
+  }
 
-  const budRef = makeBudgetRefSheet(budgetLines);
-  const locRef = makeLocRefSheet(locations);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws,      "طلبات الشراء");
-  XLSX.utils.book_append_sheet(wb, budRef,  "مرجع — بنود الميزانية");
-  XLSX.utils.book_append_sheet(wb, locRef,  "مرجع — المواقع");
-  XLSX.utils.book_append_sheet(wb, listsWs, "قوائم");
-
-  // Register all named ranges in the workbook
-  if (!wb.Workbook) wb.Workbook = {};
-  wb.Workbook.Names = names;
-
-  download(wb, "template_purchase_requests.xlsx");
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadBuffer(buffer, "template_purchase_requests.xlsx");
 }
 
 export async function importPRs(

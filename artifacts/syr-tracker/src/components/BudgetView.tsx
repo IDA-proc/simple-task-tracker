@@ -196,7 +196,7 @@ export function BudgetView() {
         <div className="flex flex-wrap gap-2 items-center">
           <Button
             variant="outline" size="sm"
-            onClick={() => exportBudgetTemplate(DONORS, budgetLines)}
+            onClick={() => void exportBudgetTemplate(DONORS, budgetLines)}
             className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
             title="تحميل نموذج Excel فارغ — يتضمن ورقة مرجعية بأسماء الماندين الصحيحة"
           >
