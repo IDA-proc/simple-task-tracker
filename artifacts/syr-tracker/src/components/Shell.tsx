@@ -1,10 +1,11 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { useAuth } from "@/data/store";
 import { isCashBlocked } from "@/data/initialData";
 import { ROLE_ARABIC, ROLE_COLORS } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
 import { useStore } from "@/data/store";
+import { ProfileModal } from "@/components/ProfileModal";
 
 interface ShellProps {
   children: ReactNode;
@@ -64,6 +65,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> 
 export default function Shell({ children, activeTab, onTabChange }: ShellProps) {
   const { user, logout } = useAuth();
   const { state } = useStore();
+  const [profileOpen, setProfileOpen] = useState(false);
 
   if (!user) return null;
 
@@ -104,7 +106,11 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
                 <span className="text-xs text-red-300 font-medium">{cashBlockedCount} محتاج كاش</span>
               </div>
             )}
-            <div className="flex items-center gap-3 text-right">
+            <button
+              onClick={() => setProfileOpen(true)}
+              className="flex items-center gap-3 text-right hover:bg-slate-800 rounded-lg px-2 py-1 transition-colors"
+              title="الملف الشخصي وتغيير كلمة المرور"
+            >
               <div className="flex flex-col items-end">
                 <span className="font-semibold text-sm leading-none">{user.name}</span>
                 <span className="text-xs text-slate-400 mt-1">{ROLE_ARABIC[user.role] || user.role}</span>
@@ -112,7 +118,7 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${roleColor} shadow-inner text-sm shrink-0`}>
                 {user.name.substring(0, 2)}
               </div>
-            </div>
+            </button>
             <Button
               variant="ghost"
               size="icon"
@@ -155,6 +161,8 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
       <main className="flex-1 container mx-auto px-4 py-8">
         {children}
       </main>
+
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </div>
   );
 }

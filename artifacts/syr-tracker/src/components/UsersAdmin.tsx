@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Plus, Edit, Shield, Eye, EyeOff } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound } from "lucide-react";
 
 const PERM_OPTIONS: { value: PermLevel; label: string; color: string }[] = [
   { value: "none", label: "محجوب",  color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -37,6 +37,9 @@ export function UsersAdmin() {
   const [isAdding, setIsAdding] = useState(false);
   const [showPassFor, setShowPassFor] = useState<string | null>(null);
   const [filterRole, setFilterRole] = useState("all");
+  const [resetTarget, setResetTarget] = useState<AppUser | null>(null);
+  const [resetNewPass, setResetNewPass] = useState("syr2026");
+  const [resetDone, setResetDone] = useState(false);
 
   const users = state.users;
   const filtered = filterRole === "all" ? users : users.filter(u => u.role === filterRole);
@@ -118,6 +121,13 @@ export function UsersAdmin() {
                   >
                     {user.active ? "تعطيل" : "تفعيل"}
                   </button>
+                  <Button
+                    variant="ghost" size="icon"
+                    onClick={() => { setResetTarget(user); setResetNewPass("syr2026"); setResetDone(false); }}
+                    title="إعادة تعيين كلمة المرور"
+                  >
+                    <KeyRound className="h-4 w-4 text-amber-500" />
+                  </Button>
                   <Button variant="ghost" size="icon" onClick={() => setEditingUser(user)}>
                     <Edit className="h-4 w-4 text-slate-400" />
                   </Button>
@@ -174,6 +184,72 @@ export function UsersAdmin() {
           existingUsers={users}
         />
       )}
+
+      {/* Reset password dialog */}
+      {resetTarget && (
+        <Dialog open onOpenChange={() => { setResetTarget(null); setResetDone(false); }}>
+          <DialogContent className="max-w-sm" dir="rtl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-amber-500" />
+                إعادة تعيين كلمة المرور
+              </DialogTitle>
+              <DialogDescription>
+                تعيين كلمة مرور جديدة للمستخدم{" "}
+                <strong>{resetTarget.name}</strong>
+              </DialogDescription>
+            </DialogHeader>
+
+            {!resetDone ? (
+              <div className="space-y-4 mt-1">
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+                  سيتم تغيير كلمة مرور <strong>{resetTarget.name}</strong> ({resetTarget.username}) — أخبر الموظف بالكلمة الجديدة بعد الحفظ
+                </div>
+                <div className="space-y-1">
+                  <Label>كلمة المرور الجديدة</Label>
+                  <Input
+                    value={resetNewPass}
+                    onChange={e => setResetNewPass(e.target.value)}
+                    dir="ltr"
+                    placeholder="كلمة المرور الجديدة"
+                  />
+                  <p className="text-xs text-slate-400">الافتراضي: syr2026</p>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button variant="outline" onClick={() => setResetTarget(null)}>إلغاء</Button>
+                  <Button
+                    disabled={!resetNewPass || resetNewPass.length < 4}
+                    onClick={() => {
+                      updateUser(resetTarget.id, { password: resetNewPass });
+                      setResetDone(true);
+                    }}
+                    className="bg-amber-600 hover:bg-amber-700"
+                  >
+                    تعيين كلمة المرور
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 mt-1">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-center space-y-2">
+                  <p className="text-2xl">✅</p>
+                  <p className="text-sm font-semibold text-emerald-800">تم تعيين كلمة المرور بنجاح</p>
+                  <p className="text-xs text-emerald-700">
+                    كلمة المرور الجديدة لـ <strong>{resetTarget.username}</strong> هي:{" "}
+                    <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-300">{resetNewPass}</span>
+                  </p>
+                  <p className="text-xs text-slate-500">أخبر الموظف بهذه الكلمة ليدخل ويغيرها من ملفه الشخصي</p>
+                </div>
+                <div className="flex justify-end">
+                  <Button onClick={() => { setResetTarget(null); setResetDone(false); }}>
+                    إغلاق
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
@@ -206,6 +282,7 @@ function UserFormDialog({
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
           <DialogTitle>{isEdit ? "تعديل مستخدم" : "إضافة مستخدم جديد"}</DialogTitle>
+          <DialogDescription>{isEdit ? "تعديل بيانات المستخدم وصلاحياته" : "إدخال بيانات الموظف الجديد"}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <div className="space-y-1">
