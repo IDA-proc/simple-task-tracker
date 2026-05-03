@@ -7,6 +7,7 @@ import { EditPRModal } from "./EditPRModal";
 import { PRDetailModal } from "./PRDetailModal";
 import { KanbanView } from "./KanbanView";
 import Dashboard from "./Dashboard";
+import { SummaryView } from "./SummaryView";
 import { BudgetView } from "./BudgetView";
 import { ChangelogView } from "./ChangelogView";
 import { SuppliersTable } from "./SuppliersTable";
@@ -182,6 +183,9 @@ export function MainContent({ activeTab }: { activeTab: string }) {
   switch (activeTab) {
     case "dashboard":
       return <Dashboard />;
+
+    case "summary":
+      return <SummaryView />;
 
     case "budget":
       if (!hasPerm("budget")) return <NoAccess />;
