@@ -34,10 +34,10 @@ const ROLE_CHANGELOG_COLORS: Record<string, string> = {
   Finance:     "bg-purple-600",
 };
 
-function generatePRId(existingPRs: PR[]): string {
-  const now   = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const year  = String(now.getFullYear()).slice(-2);
+function generatePRId(existingPRs: PR[], effectiveDateStr?: string): string {
+  const d     = effectiveDateStr ? new Date(effectiveDateStr) : new Date();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year  = String(d.getFullYear()).slice(-2);
   const next  = String(existingPRs.length + 1).padStart(3, "0");
   return `SYR-${month}${year}-${next}`;
 }
@@ -145,8 +145,11 @@ export function MainContent({ activeTab }: { activeTab: string }) {
   };
 
   const handleCreatePR = (prData: Partial<PR>) => {
-    const id = generatePRId(state.prs);
-    const newPR: PR = { ...prData, id, stage: 1 } as PR;
+    const effectiveDateStr = (prData as Partial<PR> & { _effectiveDate?: string })._effectiveDate;
+    const id = generatePRId(state.prs, effectiveDateStr);
+    const { _effectiveDate: _ignored, ...cleanData } = prData as Partial<PR> & { _effectiveDate?: string };
+    void _ignored;
+    const newPR: PR = { ...cleanData, id, stage: 1 } as PR;
     addPR(newPR);
     addChangelog({
       who:   user?.name || "مجهول",

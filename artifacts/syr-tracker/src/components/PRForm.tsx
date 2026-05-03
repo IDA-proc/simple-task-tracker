@@ -27,6 +27,7 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
   const [estCost, setEstCost] = useState("");
   const [reqDelivery, setReqDelivery] = useState("");
   const [desc, setDesc] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState(() => new Date().toISOString().split("T")[0]);
 
   const filteredCodes = budgetLines.filter(b => b.donor === donor);
   const selectedLine = filteredCodes.find(b => b.code === code);
@@ -57,6 +58,17 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
   const [overBudgetConfirmed, setOverBudgetConfirmed] = useState(false);
 
+  // Preview the ID that will be generated from the effective date
+  const previewId = useMemo(() => {
+    const d = new Date(effectiveDate);
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yy = String(d.getFullYear()).slice(-2);
+    const nn = String(state.prs.length + 1).padStart(3, "0");
+    return `SYR-${mm}${yy}-${nn}`;
+  }, [effectiveDate, state.prs.length]);
+
+  const isBackdated = effectiveDate < new Date().toISOString().split("T")[0];
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!donor || !code || !area || !center) return;
@@ -64,12 +76,15 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
       setOverBudgetConfirmed(true);
       return;
     }
-    onSubmit({
-      date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    const effDate = new Date(effectiveDate);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (onSubmit as (d: any) => void)({
+      date: effDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       donor, code, area, center, requestor,
       estCost: costNum,
       reqDelivery,
       desc,
+      _effectiveDate: effectiveDate,
     });
   };
 
@@ -80,6 +95,36 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
           <DialogTitle className="text-lg font-bold text-blue-800">إنشاء طلب شراء جديد</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5 pt-2">
+
+          {/* ── Effective date + ID preview ── */}
+          <div className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center gap-4 ${isBackdated ? "bg-amber-50 border-amber-200" : "bg-blue-50 border-blue-200"}`}>
+            <div className="space-y-1 flex-1">
+              <Label className={`text-xs font-bold uppercase tracking-wide ${isBackdated ? "text-amber-700" : "text-blue-700"}`}>
+                تاريخ الطلب الفعلي
+              </Label>
+              <input
+                type="date"
+                value={effectiveDate}
+                onChange={e => setEffectiveDate(e.target.value)}
+                max={new Date().toISOString().split("T")[0]}
+                className="border border-slate-300 rounded-md px-3 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-300 w-full font-mono"
+              />
+              {isBackdated && (
+                <p className="text-xs text-amber-600 font-medium">
+                  ⚠️ تاريخ بأثر رجعي — الرقم سيعكس شهر {new Date(effectiveDate).toLocaleDateString("ar-SY", { month: "long", year: "numeric" })}
+                </p>
+              )}
+              {!isBackdated && (
+                <p className="text-xs text-blue-500">التاريخ الذي يتحكم في الشهر ضمن الرقم التسلسلي</p>
+              )}
+            </div>
+            <div className="text-center shrink-0">
+              <p className="text-xs text-slate-400 mb-1">الرقم المتوقع</p>
+              <span className={`font-mono font-bold text-lg px-3 py-1.5 rounded-lg border-2 ${isBackdated ? "bg-amber-100 border-amber-300 text-amber-800" : "bg-blue-100 border-blue-300 text-blue-800"}`}>
+                {previewId}
+              </span>
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
