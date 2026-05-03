@@ -414,7 +414,7 @@ export function isCashBlocked(pr: { finSt?: string }): boolean {
 }
 
 export const ALL_PAGES: { key: PageKey; label: string; roles: string[] }[] = [
-  { key:"dashboard",    label:"لوحة القيادة",     roles:["Admin","Management","Programs","Procurement","Logistics","Finance"] },
+  { key:"dashboard",    label:"لوحة التحكم",     roles:["Admin","Management","Programs","Procurement","Logistics","Finance"] },
   { key:"requests",     label:"الطلبات",           roles:["Admin","Programs","Procurement","Logistics","Finance"] },
   { key:"procurement",  label:"المشتريات",         roles:["Admin","Procurement"] },
   { key:"logistics",    label:"اللوجستيك",         roles:["Admin","Logistics"] },

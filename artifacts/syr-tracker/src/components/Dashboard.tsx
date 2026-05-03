@@ -296,7 +296,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6" dir="rtl">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-slate-800">لوحة القيادة</h2>
+        <h2 className="text-2xl font-bold text-slate-800">لوحة التحكم</h2>
         <span className="text-xs text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
           {new Date().toLocaleDateString("ar-SY", { weekday:"long", year:"numeric", month:"long", day:"numeric" })}
         </span>
