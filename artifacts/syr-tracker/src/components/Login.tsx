@@ -19,7 +19,20 @@ export default function Login() {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    const found = state.users.find(
+    // Always re-read from localStorage so newly added users work immediately
+    // (handles cross-tab and same-session additions without page reload)
+    let users = state.users;
+    try {
+      const raw = localStorage.getItem("syr_tracker_data_v3");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.users) && parsed.users.length > 0) {
+          users = parsed.users;
+        }
+      }
+    } catch { /* fallback to in-memory state */ }
+
+    const found = users.find(
       u => u.username === username.trim() && u.password === password && u.active
     );
     if (!found) {

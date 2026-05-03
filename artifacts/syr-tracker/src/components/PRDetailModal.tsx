@@ -1,14 +1,16 @@
+import { useState } from "react";
 import { PR, PRHistoryEntry, Supplier, loadStageRules } from "@/data/initialData";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft } from "lucide-react";
+import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus } from "lucide-react";
 import { printPR } from "@/utils/printPR";
 
 interface Props {
   pr: PR;
   suppliers: Supplier[];
   onClose: () => void;
+  onAddComment?: (text: string) => void;
 }
 
 function Field({ label, value, mono }: { label: string; value?: string | number; mono?: boolean }) {
@@ -102,14 +104,23 @@ function HistoryTimeline({ history }: { history: PRHistoryEntry[] }) {
   );
 }
 
-export function PRDetailModal({ pr, suppliers, onClose }: Props) {
+export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
   const stageRules = loadStageRules();
   const maxStage   = stageRules[stageRules.length - 1]?.stage ?? 6;
   const stageRule  = stageRules.find(r => r.stage === pr.stage);
   const supplier   = suppliers.find(s => s.name === pr.supplier);
   const isOverdue  = pr.stage < maxStage && !pr.actualDel && pr.reqDelivery && new Date(pr.reqDelivery) < new Date();
 
+  const [comment, setComment] = useState("");
+
   const handlePrint = () => printPR(pr, stageRules, suppliers);
+
+  const handleComment = () => {
+    const text = comment.trim();
+    if (!text || !onAddComment) return;
+    onAddComment(text);
+    setComment("");
+  };
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -261,11 +272,11 @@ export function PRDetailModal({ pr, suppliers, onClose }: Props) {
             </div>
           )}
 
-          {/* ── Audit trail ── */}
+          {/* ── Audit trail + Comments ── */}
           <div className="border border-slate-200 rounded-xl overflow-hidden">
             <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
               <History className="h-4 w-4 text-slate-500" />
-              <span className="font-bold text-sm text-slate-700">سجل التدقيق</span>
+              <span className="font-bold text-sm text-slate-700">سجل التدقيق والتعليقات</span>
               {pr.history && pr.history.length > 0 && (
                 <span className="mr-auto text-xs bg-slate-200 text-slate-600 rounded-full px-2 py-0.5 font-mono font-bold">
                   {pr.history.length} حدث
@@ -275,6 +286,32 @@ export function PRDetailModal({ pr, suppliers, onClose }: Props) {
             <div className="p-4">
               <HistoryTimeline history={pr.history ?? []} />
             </div>
+
+            {/* Comment input */}
+            {onAddComment && (
+              <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+                <div className="flex gap-2 items-start">
+                  <textarea
+                    value={comment}
+                    onChange={e => setComment(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleComment(); }}
+                    placeholder="أضف ملاحظة أو تعليقاً على هذا الطلب… (Ctrl+Enter للإرسال)"
+                    rows={2}
+                    className="flex-1 resize-none border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200 placeholder:text-slate-400"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleComment}
+                    disabled={!comment.trim()}
+                    className="gap-1.5 bg-blue-600 hover:bg-blue-700 shrink-0 self-end"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                    إرسال
+                  </Button>
+                </div>
+                <p className="text-xs text-slate-400 mt-1">التعليقات مرئية لجميع أعضاء الفريق ولا يمكن حذفها</p>
+              </div>
+            )}
           </div>
 
           {/* Print footer hint */}

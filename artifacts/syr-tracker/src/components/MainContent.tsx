@@ -433,6 +433,22 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               pr={viewingPR}
               suppliers={state.suppliers}
               onClose={() => setViewingPR(null)}
+              onAddComment={(text) => {
+                const entry = {
+                  id:    Math.random().toString(36).slice(2, 9),
+                  time:  nowTimestamp(),
+                  who:   user?.name || "مجهول",
+                  role,
+                  field: "ملاحظة",
+                  to:    text,
+                };
+                addPRHistory(viewingPR.id, entry);
+                // update local state so comment appears immediately without closing
+                setViewingPR(prev => prev
+                  ? { ...prev, history: [...(prev.history ?? []), entry] }
+                  : prev
+                );
+              }}
             />
           )}
         </div>
