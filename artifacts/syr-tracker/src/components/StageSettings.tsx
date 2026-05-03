@@ -7,12 +7,14 @@ import {
   loadFinStatuses, saveFinStatuses, DEFAULT_FIN_STATUSES,
   ProcurementThreshold, loadProcThresholds, saveProcThresholds, DEFAULT_PROC_THRESHOLDS,
 } from "@/data/initialData";
+import { useStore } from "@/data/store";
+import { api } from "@/data/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote, TrendingUp } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote, TrendingUp, Download, Upload, AlertTriangle, Database } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
 
@@ -1090,6 +1092,218 @@ export function StageSettings() {
           تم حفظ إعدادات المراحل بنجاح
         </div>
       )}
+
+      {/* ── Section 7: Backup & Restore ── */}
+      <BackupRestoreSection />
+    </div>
+  );
+}
+
+// ─── Backup & Restore Section ─────────────────────────────────────────────────
+function BackupRestoreSection() {
+  const { resetData } = useStore();
+  const [exporting,  setExporting]  = useState(false);
+  const [importing,  setImporting]  = useState(false);
+  const [exportDone, setExportDone] = useState(false);
+  const [importDone, setImportDone] = useState(false);
+  const [importErr,  setImportErr]  = useState("");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // ── Export ──────────────────────────────────────────────────────────────────
+  const handleExport = async () => {
+    setExporting(true);
+    setExportDone(false);
+    try {
+      const state = await api.getState();
+      const ts = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href     = url;
+      a.download = `syr_tracker_backup_${ts}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportDone(true);
+      setTimeout(() => setExportDone(false), 3000);
+    } catch {
+      setImportErr("فشل تصدير البيانات — تأكد من اتصال الخادم");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // ── Import (restore) ────────────────────────────────────────────────────────
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setImportErr("");
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const raw = JSON.parse(ev.target?.result as string);
+        // Basic validation
+        if (!raw.prs || !raw.users || !raw.budgetLines) {
+          setImportErr("الملف غير صالح — يبدو أنه ليس نسخة احتياطية من هذا النظام");
+          return;
+        }
+        setImporting(true);
+        await api.reset({
+          prs:         raw.prs         || [],
+          budgetLines: raw.budgetLines || [],
+          suppliers:   raw.suppliers   || [],
+          locations:   raw.locations   || [],
+          users:       raw.users       || [],
+          settings:    raw.settings    || {},
+        });
+        // Sync local state to match the restored DB
+        resetData();
+        // Re-fetch fresh state
+        const fresh = await api.getState();
+        // Hydrate localStorage settings from restored data
+        if (fresh.settings) {
+          const s = fresh.settings as Record<string, unknown>;
+          if (s.stageRules)         localStorage.setItem("syr_stage_rules_v1",    JSON.stringify(s.stageRules));
+          if (s.supplierCategories) localStorage.setItem("syr_supplier_cats_v1",  JSON.stringify(s.supplierCategories));
+          if (s.procStatuses)       localStorage.setItem("syr_proc_statuses_v1",  JSON.stringify(s.procStatuses));
+          if (s.finStatuses)        localStorage.setItem("syr_fin_statuses_v1",   JSON.stringify(s.finStatuses));
+          if (s.deptStaff)          localStorage.setItem("syr_dept_staff_v1",     JSON.stringify(s.deptStaff));
+          if (s.procThresholds)     localStorage.setItem("syr_proc_thresholds_v1",JSON.stringify(s.procThresholds));
+        }
+        setImportDone(true);
+        setTimeout(() => setImportDone(false), 4000);
+      } catch {
+        setImportErr("حدث خطأ أثناء الاستعادة — تأكد من صحة الملف");
+      } finally {
+        setImporting(false);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+          <Database className="h-6 w-6 text-slate-600" />
+          النسخ الاحتياطي والاستعادة
+        </h2>
+        <p className="text-sm text-slate-500 mt-1">
+          صدّر نسخة كاملة من قاعدة البيانات (طلبات، موردون، ميزانية، مستخدمون، إعدادات) — أو استعد من نسخة سابقة
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Export card */}
+        <Card className="shadow-sm border border-emerald-200 bg-emerald-50/30">
+          <CardContent className="pt-5 pb-5 px-5 space-y-3">
+            <div className="flex items-center gap-2 text-emerald-700">
+              <Download className="h-5 w-5" />
+              <h3 className="font-bold text-base">تصدير النسخة الاحتياطية</h3>
+            </div>
+            <p className="text-sm text-slate-600">
+              تنزيل ملف JSON يحتوي على جميع البيانات الحالية في قاعدة البيانات المشتركة
+            </p>
+            <ul className="text-xs text-slate-500 space-y-0.5 list-inside">
+              {["جميع طلبات الشراء وسجل التغييرات", "الموردون والمواقع", "خطوط الميزانية", "قائمة المستخدمين", "إعدادات النظام"].map(t => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <span className="inline-block w-1 h-1 rounded-full bg-emerald-400 shrink-0" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <Button
+              onClick={handleExport}
+              disabled={exporting}
+              className="w-full bg-emerald-700 hover:bg-emerald-800 gap-2"
+            >
+              {exportDone
+                ? <><CheckCircle className="h-4 w-4" /> تم التنزيل بنجاح</>
+                : exporting
+                  ? <span className="animate-pulse">جاري التصدير…</span>
+                  : <><Download className="h-4 w-4" /> تصدير النسخة الاحتياطية</>
+              }
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Import card */}
+        <Card className="shadow-sm border border-amber-200 bg-amber-50/30">
+          <CardContent className="pt-5 pb-5 px-5 space-y-3">
+            <div className="flex items-center gap-2 text-amber-700">
+              <Upload className="h-5 w-5" />
+              <h3 className="font-bold text-base">استعادة من نسخة احتياطية</h3>
+            </div>
+            <div className="flex items-start gap-2 bg-amber-100 border border-amber-300 rounded-lg px-3 py-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-700">
+                <strong>تحذير:</strong> ستُستبدل جميع البيانات الحالية في قاعدة البيانات بالبيانات الموجودة في الملف. هذا الإجراء لا يمكن التراجع عنه.
+              </p>
+            </div>
+            <p className="text-sm text-slate-600">
+              اختر ملف JSON تم تصديره مسبقاً من هذا النظام لاستعادة البيانات
+            </p>
+
+            {importErr && (
+              <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{importErr}</span>
+              </div>
+            )}
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+
+            {!confirmReset ? (
+              <Button
+                variant="outline"
+                onClick={() => setConfirmReset(true)}
+                disabled={importing}
+                className="w-full border-amber-400 text-amber-700 hover:bg-amber-50 gap-2"
+              >
+                <Upload className="h-4 w-4" />
+                استعادة من ملف…
+              </Button>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-center text-red-600 font-semibold">هل أنت متأكد؟ ستُمسح جميع البيانات الحالية</p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setConfirmReset(false)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-red-600 hover:bg-red-700 gap-1"
+                    disabled={importing}
+                    onClick={() => { setConfirmReset(false); fileRef.current?.click(); }}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {importing ? "جاري الاستعادة…" : "نعم، اختر ملف"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {importDone && (
+              <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                <CheckCircle className="h-4 w-4 shrink-0" />
+                تمت الاستعادة بنجاح — يرجى إعادة تحميل الصفحة لرؤية البيانات المستعادة
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
