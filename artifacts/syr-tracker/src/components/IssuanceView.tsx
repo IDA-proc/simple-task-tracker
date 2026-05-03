@@ -11,6 +11,7 @@ import {
   FilePlus, Send, CheckCircle2, Clock, AlertCircle, ChevronLeft,
   FileText, User, DollarSign, MapPin, Pen, Archive, X, Bell,
 } from "lucide-react";
+import { formatDate } from "@/utils/formatDate";
 
 const ROLE_AR: Record<string, string> = {
   Management: "الإدارة", Programs: "البرامج", Procurement: "المشتريات",
@@ -157,7 +158,7 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
         </div>
         <div className="text-left shrink-0">
           <p className="text-lg font-bold text-slate-900">${pr.estCost.toLocaleString()}</p>
-          <p className="text-xs text-slate-400">{pr.date}</p>
+          <p className="text-xs text-slate-400">{formatDate(pr.date)}</p>
         </div>
       </div>
 

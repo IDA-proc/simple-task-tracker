@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { PR, loadStageRules, loadDeptStaff, loadProcThresholds } from "@/data/initialData";
 import { exportPRsData } from "@/utils/excelIO";
+import { formatDate } from "@/utils/formatDate";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -531,7 +532,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-slate-500 whitespace-nowrap">{pr.date}</TableCell>
+                  <TableCell className="font-mono text-xs text-slate-500 whitespace-nowrap">{formatDate(pr.date)}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-sm font-semibold text-slate-800">{pr.donor}</span>

@@ -2,6 +2,7 @@ import { useStore, useAuth } from "@/data/store";
 import { isCashBlocked, loadStageRules } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, Banknote, MapPin, TrendingUp, Pen } from "lucide-react";
+import { formatDate } from "@/utils/formatDate";
 
 function daysBetween(a: Date, b: Date) {
   return Math.floor((b.getTime() - a.getTime()) / 86400000);
@@ -469,7 +470,7 @@ export default function Dashboard() {
                     <p className="text-sm text-slate-700 truncate mb-1" title={pr.desc}>{pr.desc}</p>
                     <div className="flex justify-between text-xs text-slate-400">
                       <span>{pr.area}</span>
-                      <span className="font-mono text-red-500">{pr.reqDelivery}</span>
+                      <span className="font-mono text-red-500">{formatDate(pr.reqDelivery)}</span>
                     </div>
                   </div>
                 ))}

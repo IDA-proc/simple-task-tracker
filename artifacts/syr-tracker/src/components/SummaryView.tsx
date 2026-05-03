@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { formatDate } from "@/utils/formatDate";
 import { useStore, useAuth } from "@/data/store";
 import { loadStageRules, isCashBlocked, DONORS } from "@/data/initialData";
 import { Card, CardContent } from "@/components/ui/card";
@@ -386,7 +387,7 @@ export function SummaryView() {
                         </div>
                       </td>
                       {/* التاريخ */}
-                      <td className="px-3 py-2 font-mono text-xs text-slate-500 whitespace-nowrap border-l border-slate-100">{pr.date}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-500 whitespace-nowrap border-l border-slate-100">{formatDate(pr.date)}</td>
                       {/* المانح */}
                       <td className="px-3 py-2 font-bold text-xs text-slate-700 whitespace-nowrap border-l border-slate-100">{pr.donor}</td>
                       {/* الكود */}
@@ -415,12 +416,12 @@ export function SummaryView() {
                       </td>
                       {/* تاريخ التسليم المطلوب */}
                       <td className={`px-3 py-2 font-mono text-xs whitespace-nowrap border-l border-slate-100 ${late ? "text-orange-600 font-bold" : "text-slate-500"}`}>
-                        {pr.reqDelivery || "—"}
+                        {formatDate(pr.reqDelivery)}
                       </td>
                       {/* تاريخ التسليم الفعلي */}
                       <td className="px-3 py-2 font-mono text-xs whitespace-nowrap border-l border-slate-100">
                         {pr.actualDel
-                          ? <span className="text-emerald-600 font-bold">{pr.actualDel}</span>
+                          ? <span className="text-emerald-600 font-bold">{formatDate(pr.actualDel)}</span>
                           : <span className="text-slate-300">—</span>}
                       </td>
                       {/* مقدم الطلب */}

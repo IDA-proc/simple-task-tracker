@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine } from "lucide-react";
 import { printPR } from "@/utils/printPR";
+import { formatDate } from "@/utils/formatDate";
 
 const ROLE_BADGE: Record<string, string> = {
   Management: "bg-violet-100 text-violet-800 border border-violet-200",
@@ -240,7 +241,7 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
         <div className="space-y-3 pt-1">
           {/* Basic info */}
           <Section title="بيانات الطلب" color="border-slate-200 bg-slate-50/50" icon={Package}>
-            <Field label="التاريخ"       value={pr.date}      mono />
+            <Field label="التاريخ"       value={formatDate(pr.date)}      mono />
             <Field label="مقدم الطلب"    value={pr.requestor}      />
             <Field label="المانح"         value={pr.donor}          />
             <Field label="بند الميزانية" value={pr.code}      mono />
@@ -254,9 +255,9 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
           <Section title="الموقع والتواريخ" color="border-blue-100 bg-blue-50/30" icon={MapPin}>
             <Field label="المنطقة"              value={pr.area}       />
             <Field label="موقع التسليم"          value={pr.center}     />
-            <Field label="التسليم المطلوب"       value={pr.reqDelivery} mono />
-            <Field label="التسليم المتفق عليه"  value={pr.agreedDel}   mono />
-            <Field label="الاستلام الفعلي"       value={pr.actualDel}   mono />
+            <Field label="التسليم المطلوب"       value={formatDate(pr.reqDelivery)} mono />
+            <Field label="التسليم المتفق عليه"  value={formatDate(pr.agreedDel)}   mono />
+            <Field label="الاستلام الفعلي"       value={formatDate(pr.actualDel)}   mono />
           </Section>
 
           {/* Cost */}
@@ -274,9 +275,9 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
           {(pr.prReceived || pr.cbaPO || pr.cbaOK || pr.procSt || pr.personProcurement) && (
             <Section title="المشتريات" color="border-orange-100 bg-orange-50/30" icon={CheckCircle2}>
               <Field label="عتبة الشراء"     value={pr.procurementMethod}   />
-              <Field label="استلام الطلب"    value={pr.prReceived} mono />
-              <Field label="إعداد CBA/PO"    value={pr.cbaPO}      mono />
-              <Field label="اعتماد CBA"      value={pr.cbaOK}      mono />
+              <Field label="استلام الطلب"    value={formatDate(pr.prReceived)} mono />
+              <Field label="إعداد CBA/PO"    value={formatDate(pr.cbaPO)}      mono />
+              <Field label="اعتماد CBA"      value={formatDate(pr.cbaOK)}      mono />
               <Field label="حالة المشتريات"  value={pr.procSt}          />
               <Field label="المسؤول"          value={pr.personProcurement} />
             </Section>
@@ -285,9 +286,9 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
           {/* Finance */}
           {(pr.finFileDate || pr.finRec || pr.payDate || pr.finSt || pr.personFinance) && (
             <Section title="المالية" color="border-purple-100 bg-purple-50/30" icon={Landmark}>
-              <Field label="تسليم الملف للمالية"  value={pr.finFileDate} mono />
-              <Field label="استلام المالية للملف" value={pr.finRec}      mono />
-              <Field label="تاريخ الدفع"           value={pr.payDate}     mono />
+              <Field label="تسليم الملف للمالية"  value={formatDate(pr.finFileDate)} mono />
+              <Field label="استلام المالية للملف" value={formatDate(pr.finRec)}      mono />
+              <Field label="تاريخ الدفع"           value={formatDate(pr.payDate)}     mono />
               <Field label="حالة الملف المالي"     value={pr.finSt}            />
               <Field label="المسؤول"               value={pr.personFinance}    />
             </Section>
