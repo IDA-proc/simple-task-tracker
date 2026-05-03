@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PR, Supplier, loadDeptStaff, loadProcStatuses, loadFinStatuses } from "@/data/initialData";
+import { PR, Supplier, loadDeptStaff, loadProcStatuses, loadFinStatuses, loadProcThresholds } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,9 +83,10 @@ function StaffSelect({
 
 export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: EditPRModalProps) {
   const [formData, setFormData] = useState<Partial<PR>>({ ...pr });
-  const staff        = loadDeptStaff();
-  const PROC_STATUSES = loadProcStatuses();
-  const FIN_STATUSES  = loadFinStatuses();
+  const staff          = loadDeptStaff();
+  const PROC_STATUSES  = loadProcStatuses();
+  const FIN_STATUSES   = loadFinStatuses();
+  const THRESHOLDS     = loadProcThresholds();
 
   const handle = (field: keyof PR, value: string | number) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -206,6 +207,26 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   options={staff.procurement}
                   onChange={v => handle("personProcurement", v === "_none" ? "" : v)}
                 />
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs font-semibold text-orange-700">عتبة الشراء</Label>
+                  <Select value={formData.procurementMethod || ""} onValueChange={v => handle("procurementMethod", v === "_none" ? "" : v)}>
+                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر عتبة الشراء" /></SelectTrigger>
+                    <SelectContent dir="rtl">
+                      <SelectItem value="_none">— بدون —</SelectItem>
+                      {THRESHOLDS.map(t => (
+                        <SelectItem key={t.id} value={t.name}>
+                          <span className="font-semibold">{t.name}</span>
+                          {!t.isEmergency && (
+                            <span className="text-xs text-slate-500 mr-2">
+                              ${t.minAmount.toLocaleString()}{t.maxAmount != null ? ` — $${t.maxAmount.toLocaleString()}` : "+"}
+                            </span>
+                          )}
+                          {t.isEmergency && <span className="text-xs text-rose-500 mr-2">طوارئ — أي مبلغ</span>}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">المورد</Label>
                   <Select value={formData.supplier || ""} onValueChange={v => handle("supplier", v)}>

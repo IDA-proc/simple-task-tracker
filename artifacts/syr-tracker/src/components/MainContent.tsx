@@ -183,6 +183,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const FIELDS: Partial<Record<keyof PR, FieldDef>> = {
       stage:             { label: "المرحلة",                    fmt: v => stageLabel(Number(v)) },
       procSt:            { label: "حالة المشتريات" },
+      procurementMethod: { label: "عتبة الشراء" },
       finSt:             { label: "الحالة المالية" },
       supplier:          { label: "المورد" },
       costUSD:           { label: "التكلفة الفعلية",            fmt: v => `$${Number(v).toLocaleString()}` },

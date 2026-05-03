@@ -5,13 +5,14 @@ import {
   DeptStaff, loadDeptStaff, saveDeptStaff, DEFAULT_DEPT_STAFF,
   loadProcStatuses, saveProcStatuses, DEFAULT_PROC_STATUSES,
   loadFinStatuses, saveFinStatuses, DEFAULT_FIN_STATUSES,
+  ProcurementThreshold, loadProcThresholds, saveProcThresholds, DEFAULT_PROC_THRESHOLDS,
 } from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote, TrendingUp } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
 
@@ -98,6 +99,42 @@ export function StageSettings() {
   const [finStatuses, setFinStatuses] = useState<string[]>(loadFinStatuses);
   const [newFinSt, setNewFinSt] = useState("");
   const [finStSaved, setFinStSaved] = useState(false);
+
+  // Procurement thresholds state
+  const [thresholds, setThresholds] = useState<ProcurementThreshold[]>(loadProcThresholds);
+  const [thresholdSaved, setThresholdSaved] = useState(false);
+  const [newThreshold, setNewThreshold] = useState<Omit<ProcurementThreshold, "id">>({
+    name: "", minAmount: 0, maxAmount: null, isEmergency: false, color: "blue",
+  });
+  const [editingThresholdId, setEditingThresholdId] = useState<string | null>(null);
+
+  const handleSaveThresholds = (next: ProcurementThreshold[]) => {
+    saveProcThresholds(next);
+    setThresholds(next);
+    setThresholdSaved(true);
+    setTimeout(() => setThresholdSaved(false), 2000);
+  };
+
+  const handleAddThreshold = () => {
+    const name = newThreshold.name.trim();
+    if (!name || thresholds.some(t => t.name === name)) return;
+    const id = Math.random().toString(36).slice(2, 9);
+    handleSaveThresholds([...thresholds, { ...newThreshold, id, name }]);
+    setNewThreshold({ name: "", minAmount: 0, maxAmount: null, isEmergency: false, color: "blue" });
+  };
+
+  const handleDeleteThreshold = (id: string) => {
+    handleSaveThresholds(thresholds.filter(t => t.id !== id));
+  };
+
+  const handleUpdateThreshold = (id: string, field: keyof ProcurementThreshold, value: unknown) => {
+    handleSaveThresholds(thresholds.map(t => t.id === id ? { ...t, [field]: value } : t));
+    setEditingThresholdId(null);
+  };
+
+  const handleResetThresholds = () => {
+    handleSaveThresholds(DEFAULT_PROC_THRESHOLDS.map(t => ({ ...t })));
+  };
 
   // Staff per department state
   const [staff, setStaff] = useState<DeptStaff>(loadDeptStaff);
@@ -765,6 +802,184 @@ export function StageSettings() {
             <strong>تنبيه:</strong> أي حالة تحتوي على كلمة <strong>كاش</strong> أو <strong>cash</strong> ستُعلَّم تلقائياً بـ "محجوب كاش" في لوحة التحكم والتنبيهات.
           </p>
         </div>
+      </div>
+
+      {/* ── Divider ── */}
+      <div className="border-t border-slate-200" />
+
+      {/* ── Section 3C: Procurement Thresholds ── */}
+      <div className="space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <TrendingUp className="h-6 w-6 text-teal-500" />
+              عتبات الشراء
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              حدود مالية تحدد طريقة الشراء المناسبة — تُقترح تلقائياً عند إنشاء الطلب حسب التكلفة التقديرية
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {thresholdSaved && (
+              <span className="flex items-center gap-1 text-emerald-600 text-sm font-medium animate-pulse">
+                <CheckCircle className="h-4 w-4" />
+                تم الحفظ
+              </span>
+            )}
+            <Button variant="outline" size="sm" onClick={handleResetThresholds} className="gap-1 text-sm">
+              <RotateCcw className="h-3.5 w-3.5" />
+              استعادة الافتراضي
+            </Button>
+          </div>
+        </div>
+
+        <Card className="shadow-sm overflow-hidden">
+          <CardContent className="p-0">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr className="text-right text-xs font-bold text-slate-500 uppercase tracking-wide">
+                  <th className="px-4 py-3">اسم العتبة</th>
+                  <th className="px-4 py-3">الحد الأدنى ($)</th>
+                  <th className="px-4 py-3">الحد الأقصى ($)</th>
+                  <th className="px-4 py-3">نوع</th>
+                  <th className="px-4 py-3 text-center w-16">حذف</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {thresholds.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50/60 transition-colors group">
+                    <td className="px-4 py-3 font-semibold text-slate-800">
+                      <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold bg-${t.color}-100 text-${t.color}-700 border border-${t.color}-200`}>
+                        {t.name}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {t.isEmergency ? (
+                        <span className="text-slate-400 text-xs italic">— أي مبلغ —</span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          defaultValue={t.minAmount}
+                          onBlur={e => handleUpdateThreshold(t.id, "minAmount", Number(e.target.value))}
+                          className="border border-slate-200 rounded px-2 py-1 text-xs font-mono w-28 text-right focus:outline-none focus:ring-1 focus:ring-teal-300"
+                        />
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {t.isEmergency ? (
+                        <span className="text-slate-400 text-xs italic">— أي مبلغ —</span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          defaultValue={t.maxAmount ?? ""}
+                          placeholder="بلا حد"
+                          onBlur={e => handleUpdateThreshold(t.id, "maxAmount", e.target.value === "" ? null : Number(e.target.value))}
+                          className="border border-slate-200 rounded px-2 py-1 text-xs font-mono w-28 text-right focus:outline-none focus:ring-1 focus:ring-teal-300"
+                        />
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {t.isEmergency ? (
+                        <Badge className="bg-rose-100 text-rose-700 border border-rose-200 font-normal text-xs">طوارئ</Badge>
+                      ) : (
+                        <Badge className="bg-slate-100 text-slate-600 border border-slate-200 font-normal text-xs">عادي</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteThreshold(t.id)}
+                        className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                        title="حذف العتبة"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {thresholds.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-400 italic">
+                      لا توجد عتبات — أضف عتبة جديدة أدناه
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+
+        {/* Add new threshold */}
+        <Card className="border border-dashed border-teal-300 bg-teal-50/30 shadow-none">
+          <CardContent className="pt-4 pb-4">
+            <p className="text-xs font-bold text-teal-700 mb-3 flex items-center gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> إضافة عتبة جديدة
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="space-y-1 col-span-2 sm:col-span-1">
+                <Label className="text-xs">اسم العتبة <span className="text-red-500">*</span></Label>
+                <Input
+                  value={newThreshold.name}
+                  onChange={e => setNewThreshold(p => ({ ...p, name: e.target.value }))}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddThreshold(); } }}
+                  placeholder="مثال: مناقصة مفتوحة"
+                  className="text-right text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">الحد الأدنى ($)</Label>
+                <Input
+                  type="number" min={0}
+                  value={newThreshold.minAmount}
+                  onChange={e => setNewThreshold(p => ({ ...p, minAmount: Number(e.target.value) }))}
+                  className="font-mono text-sm"
+                  disabled={!!newThreshold.isEmergency}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">الحد الأقصى ($) — فارغ = بلا حد</Label>
+                <Input
+                  type="number" min={0}
+                  value={newThreshold.maxAmount ?? ""}
+                  onChange={e => setNewThreshold(p => ({ ...p, maxAmount: e.target.value === "" ? null : Number(e.target.value) }))}
+                  className="font-mono text-sm"
+                  placeholder="بلا حد"
+                  disabled={!!newThreshold.isEmergency}
+                />
+              </div>
+              <div className="space-y-1 flex flex-col justify-end">
+                <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={!!newThreshold.isEmergency}
+                    onChange={e => setNewThreshold(p => ({ ...p, isEmergency: e.target.checked }))}
+                    className="rounded"
+                  />
+                  عتبة طوارئ (أي مبلغ)
+                </label>
+                <Button
+                  type="button"
+                  onClick={handleAddThreshold}
+                  disabled={!newThreshold.name.trim() || thresholds.some(t => t.name === newThreshold.name.trim())}
+                  className="bg-teal-600 hover:bg-teal-700 gap-1 mt-1 w-full"
+                  size="sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  إضافة
+                </Button>
+              </div>
+            </div>
+            {newThreshold.name.trim() && thresholds.some(t => t.name === newThreshold.name.trim()) && (
+              <p className="text-xs text-red-500 mt-2">هذه العتبة موجودة بالفعل</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <p className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
+          <strong>تنبيه:</strong> تعديل الحدود المالية هنا لا يؤثر على الطلبات المُدخلة مسبقاً — يُطبَّق على الطلبات الجديدة فقط.
+        </p>
       </div>
 
       {/* ── Divider ── */}

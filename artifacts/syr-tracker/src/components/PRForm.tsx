@@ -1,12 +1,12 @@
 import { useState, useMemo } from "react";
-import { PR, BudgetLine, Location, DONORS } from "@/data/initialData";
+import { PR, BudgetLine, Location, DONORS, loadProcThresholds, suggestThreshold } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertCircle, CheckCircle2, AlertTriangle, CalendarDays, DollarSign } from "lucide-react";
+import { AlertCircle, CheckCircle2, AlertTriangle, CalendarDays, DollarSign, Sparkles } from "lucide-react";
 import { useStore } from "@/data/store";
 
 interface PRFormProps {
@@ -28,6 +28,9 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
   const [reqDelivery, setReqDelivery] = useState("");
   const [desc, setDesc] = useState("");
   const [effectiveDate, setEffectiveDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [procurementMethod, setProcurementMethod] = useState("");
+
+  const thresholds = useMemo(() => loadProcThresholds(), []);
 
   const filteredCodes = budgetLines.filter(b => b.donor === donor);
   const selectedLine = filteredCodes.find(b => b.code === code);
@@ -56,6 +59,11 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
   const isNearBudget = costNum > 0 && costNum > available * 0.8 && !isOverBudget;
   const isOkBudget   = costNum > 0 && !isOverBudget && !isNearBudget;
 
+  // Auto-suggest threshold when amount changes (only if user hasn't manually chosen one)
+  const suggestedThreshold = useMemo(() =>
+    costNum > 0 ? suggestThreshold(costNum, thresholds) : null,
+  [costNum, thresholds]);
+
   const [overBudgetConfirmed, setOverBudgetConfirmed] = useState(false);
 
   // Preview the ID that will be generated from the effective date
@@ -78,12 +86,15 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
     }
     const effDate = new Date(effectiveDate);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const resolvedMethod = procurementMethod || suggestedThreshold?.name || "";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (onSubmit as (d: any) => void)({
       date: effDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       donor, code, area, center, requestor,
       estCost: costNum,
       reqDelivery,
       desc,
+      procurementMethod: resolvedMethod,
       _effectiveDate: effectiveDate,
     });
   };
@@ -258,6 +269,45 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
                 </span>
               </div>
             )}
+          </div>
+
+          {/* ── Procurement threshold suggestion ── */}
+          <div className="space-y-2">
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">عتبة الشراء</Label>
+            <div className="flex items-center gap-3">
+              <Select value={procurementMethod} onValueChange={v => setProcurementMethod(v === "_clear" ? "" : v)}>
+                <SelectTrigger dir="rtl" className="flex-1">
+                  <SelectValue placeholder={
+                    suggestedThreshold
+                      ? `مقترح: ${suggestedThreshold.name}`
+                      : "اختر عتبة الشراء (اختياري)"
+                  } />
+                </SelectTrigger>
+                <SelectContent dir="rtl">
+                  <SelectItem value="_clear">— بدون تحديد —</SelectItem>
+                  {thresholds.map(t => (
+                    <SelectItem key={t.id} value={t.name}>
+                      <span className="font-semibold">{t.name}</span>
+                      {!t.isEmergency && (
+                        <span className="text-xs text-slate-500 mr-2">
+                          ${t.minAmount.toLocaleString()}{t.maxAmount != null ? ` — $${t.maxAmount.toLocaleString()}` : "+"}
+                        </span>
+                      )}
+                      {t.isEmergency && <span className="text-xs text-rose-500 mr-2">طوارئ — أي مبلغ</span>}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {suggestedThreshold && !procurementMethod && (
+                <div className="flex items-center gap-1.5 text-xs bg-blue-50 border border-blue-200 text-blue-700 rounded-lg px-3 py-2 shrink-0">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>مقترح تلقائياً: <strong>{suggestedThreshold.name}</strong></span>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-slate-400">
+              تُحدَّد تلقائياً حسب التكلفة التقديرية — يمكنك تغييرها
+            </p>
           </div>
 
           <div className="space-y-1.5">

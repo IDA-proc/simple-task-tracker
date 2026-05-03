@@ -1,3 +1,48 @@
+// ─── Procurement Thresholds ────────────────────────────────────────────────────
+
+const THRESHOLDS_KEY = "syr_proc_thresholds_v1";
+
+export interface ProcurementThreshold {
+  id: string;
+  name: string;
+  minAmount: number;        // lower bound (inclusive); ignored when isEmergency=true
+  maxAmount: number | null; // upper bound (inclusive); null = no upper limit
+  isEmergency?: boolean;    // available at any amount, not range-based
+  color: string;            // tailwind color token: emerald | blue | amber | orange | red | rose
+}
+
+export const DEFAULT_PROC_THRESHOLDS: ProcurementThreshold[] = [
+  { id: "direct",    name: "شراء مباشر",    minAmount: 0,     maxAmount: 1000,  color: "emerald" },
+  { id: "three",     name: "ثلاث عروض",      minAmount: 1001,  maxAmount: 10000, color: "blue"    },
+  { id: "one_env",   name: "ظرف مغلق",       minAmount: 10001, maxAmount: 50000, color: "amber"   },
+  { id: "two_env",   name: "ظرفين مغلقين",   minAmount: 50001, maxAmount: null,  color: "orange"  },
+  { id: "emergency", name: "شراء طوارئ",     minAmount: 0,     maxAmount: null,  isEmergency: true, color: "rose" },
+];
+
+export function loadProcThresholds(): ProcurementThreshold[] {
+  try {
+    const s = localStorage.getItem(THRESHOLDS_KEY);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch { /* ignore */ }
+  return DEFAULT_PROC_THRESHOLDS.map(t => ({ ...t }));
+}
+
+export function saveProcThresholds(list: ProcurementThreshold[]): void {
+  localStorage.setItem(THRESHOLDS_KEY, JSON.stringify(list));
+}
+
+/** Returns the best-matched threshold for a given amount (non-emergency only) */
+export function suggestThreshold(amount: number, thresholds: ProcurementThreshold[]): ProcurementThreshold | null {
+  return thresholds.find(t =>
+    !t.isEmergency &&
+    amount >= t.minAmount &&
+    (t.maxAmount === null || amount <= t.maxAmount)
+  ) ?? null;
+}
+
 export interface PRHistoryEntry {
   id: string;
   time: string;       // ISO timestamp
@@ -38,6 +83,7 @@ export interface PR {
   personProcurement?: string;
   personLogistics?: string;
   personFinance?: string;
+  procurementMethod?: string; // عتبة الشراء المختارة
   // Per-PR audit trail
   history?: PRHistoryEntry[];
 }

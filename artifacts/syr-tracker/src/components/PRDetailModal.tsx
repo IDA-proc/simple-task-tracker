@@ -214,9 +214,18 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
             {supplier?.category && <Field label="فئة المورد" value={supplier.category} />}
           </Section>
 
+          {/* Procurement method badge */}
+          {pr.procurementMethod && (
+            <div className="flex items-center gap-2 px-3 py-2 bg-teal-50 border border-teal-200 rounded-lg text-sm">
+              <span className="text-teal-600 font-medium text-xs uppercase tracking-wide">عتبة الشراء</span>
+              <span className="font-bold text-teal-800">{pr.procurementMethod}</span>
+            </div>
+          )}
+
           {/* Procurement */}
           {(pr.prReceived || pr.cbaPO || pr.cbaOK || pr.procSt || pr.personProcurement) && (
             <Section title="المشتريات" color="border-orange-100 bg-orange-50/30" icon={CheckCircle2}>
+              <Field label="عتبة الشراء"     value={pr.procurementMethod}   />
               <Field label="استلام الطلب"    value={pr.prReceived} mono />
               <Field label="إعداد CBA/PO"    value={pr.cbaPO}      mono />
               <Field label="اعتماد CBA"      value={pr.cbaOK}      mono />
