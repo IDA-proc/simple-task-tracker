@@ -191,25 +191,42 @@ const LOC_HEADERS = [
   "الحالة (عامل / مغلق)",
 ];
 
-export function exportLocationsTemplate() {
-  const ws = makeSheet(LOC_HEADERS, [
-    ["LOC-001", "مثال: مستشفى الأمل", "حلب", "حلب", "مستشفى", "GH-2612", "200 سرير", "36.20,37.16", "", "عامل"],
-  ]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "المواقع");
-  download(wb, "template_locations.xlsx");
+const LOC_COL_DEFS = [
+  { header: "الكود (ID)",             width: 14 },
+  { header: "اسم الموقع",             width: 28 },
+  { header: "المنطقة",                width: 16 },
+  { header: "المحافظة",               width: 16 },
+  { header: "النوع",                  width: 18 },
+  { header: "المانح",                 width: 18 },
+  { header: "السعة",                  width: 14 },
+  { header: "الإحداثيات",             width: 18 },
+  { header: "ملاحظات",               width: 30 },
+  { header: "الحالة (عامل / مغلق)",  width: 18 },
+];
+
+export async function exportLocationsTemplate() {
+  const wb = syrWorkbook();
+  syrSheet(wb, "المواقع",
+    `نموذج استيراد المواقع — SYR Tracker`,
+    LOC_COL_DEFS,
+    [["LOC-001", "مثال: مستشفى الأمل", "حلب", "حلب", "مستشفى", "GH-2612", "200 سرير", "36.20,37.16", "", "عامل"]],
+    { warnRows: [0] }
+  );
+  downloadBuffer(await wb.xlsx.writeBuffer(), "template_locations.xlsx");
 }
 
-export function exportLocationsData(locations: Location[]) {
+export async function exportLocationsData(locations: Location[]) {
+  const wb   = syrWorkbook();
   const rows = locations.map(l => [
     l.id, l.name, l.area, l.governorate, l.type, l.donor,
     l.capacity || "", l.coordinates || "", l.notes || "",
     l.active ? "عامل" : "مغلق",
   ]);
-  const ws = makeSheet(LOC_HEADERS, rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "المواقع");
-  download(wb, "locations_export.xlsx");
+  syrSheet(wb, "المواقع",
+    `قائمة المواقع — SYR Tracker`,
+    LOC_COL_DEFS, rows
+  );
+  downloadBuffer(await wb.xlsx.writeBuffer(), "locations_export.xlsx");
 }
 
 export async function importLocations(
@@ -262,25 +279,40 @@ const SUP_HEADERS = [
   "الحالة (نشط / غير نشط)",
 ];
 
-export function exportSuppliersTemplate() {
-  const ws = makeSheet(SUP_HEADERS, [
-    ["مثال: شركة الأمل للنقل", "نقل وتوصيل", "أحمد محمد", "+963-912-345678", "info@example.com", "حلب", "", "نشط"],
-  ]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "الموردون");
-  download(wb, "template_suppliers.xlsx");
+const SUP_COL_DEFS = [
+  { header: "الاسم",                      width: 30 },
+  { header: "الفئة",                      width: 22 },
+  { header: "جهة التواصل",               width: 22 },
+  { header: "رقم الهاتف",                width: 18 },
+  { header: "البريد الإلكتروني",         width: 28 },
+  { header: "الموقع / المدينة",          width: 18 },
+  { header: "ملاحظات",                   width: 30 },
+  { header: "الحالة (نشط / غير نشط)",    width: 20 },
+];
+
+export async function exportSuppliersTemplate() {
+  const wb = syrWorkbook();
+  syrSheet(wb, "الموردون",
+    `نموذج استيراد الموردين — SYR Tracker`,
+    SUP_COL_DEFS,
+    [["مثال: شركة الأمل للنقل", "نقل وتوصيل", "أحمد محمد", "+963-912-345678", "info@example.com", "حلب", "", "نشط"]],
+    { warnRows: [0] }
+  );
+  downloadBuffer(await wb.xlsx.writeBuffer(), "template_suppliers.xlsx");
 }
 
-export function exportSuppliersData(suppliers: Supplier[]) {
+export async function exportSuppliersData(suppliers: Supplier[]) {
+  const wb   = syrWorkbook();
   const rows = suppliers.map(s => [
     s.name, s.category, s.contact, s.phone,
     s.email || "", s.location, s.notes,
     s.active ? "نشط" : "غير نشط",
   ]);
-  const ws = makeSheet(SUP_HEADERS, rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "الموردون");
-  download(wb, "suppliers_export.xlsx");
+  syrSheet(wb, "الموردون",
+    `قائمة الموردين — SYR Tracker`,
+    SUP_COL_DEFS, rows
+  );
+  downloadBuffer(await wb.xlsx.writeBuffer(), "suppliers_export.xlsx");
 }
 
 export async function importSuppliers(
@@ -355,60 +387,151 @@ export async function exportBudgetTemplate(
   knownDonors: { name: string; start?: string; end?: string }[],
   existingLines: BudgetLine[]
 ) {
-  const wb = new ExcelJS.Workbook();
+  const wb = syrWorkbook();
 
-  // ── قوائم: data source for dropdowns (hidden-ish, col A = donor names) ──
+  // ── قوائم: data source for dropdowns (col A = donor names) ──
   const listsWs = wb.addWorksheet("قوائم");
-  knownDonors.forEach((d, i) => {
-    listsWs.getCell(i + 1, 1).value = d.name;
-  });
+  knownDonors.forEach((d, i) => { listsWs.getCell(i + 1, 1).value = d.name; });
 
   // ── Main: بيانات الميزانية ──
   const ws = wb.addWorksheet("الميزانية");
-  ws.columns = [
-    { header: "المانح",                       key: "donor", width: 22 },
-    { header: "كود البند",                    key: "code",  width: 14 },
-    { header: "الوصف",                        key: "desc",  width: 40 },
-    { header: "الميزانية الإجمالية (USD)",    key: "total", width: 24 },
-    { header: "المصروف المسبق / الخارجي (USD)", key: "spent", width: 28 },
-  ];
-  ws.addRow([knownDonors[0]?.name || "DONOR", "X.1.1", "وصف البند", 50000, 0]);
+  ws.views = [{ rightToLeft: true }];
 
-  // Donor dropdown — column A
-  ws.dataValidations.add("A2:A1001", {
-    type: "list",
-    allowBlank: false,
+  // Column widths
+  const budColDefs = [
+    { key: "donor", width: 22 },
+    { key: "code",  width: 14 },
+    { key: "desc",  width: 40 },
+    { key: "total", width: 24 },
+    { key: "spent", width: 28 },
+  ];
+  const budHeaders = ["المانح", "كود البند", "الوصف", "الميزانية الإجمالية (USD)", "المصروف المسبق / الخارجي (USD)"];
+  budColDefs.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+
+  // Title row
+  ws.mergeCells(1, 1, 1, 5);
+  const bt = ws.getCell(1, 1);
+  bt.value     = "نموذج استيراد الميزانية — SYR Tracker";
+  bt.font      = { bold: true, size: 13, color: { argb: "FF1E3A5F" }, name: "Calibri" };
+  bt.alignment = { horizontal: "center", vertical: "middle" };
+  bt.fill      = TH_TITLE_FILL;
+  ws.getRow(1).height = 30;
+
+  // Header row
+  const bh = ws.getRow(2);
+  budHeaders.forEach((h, i) => { bh.getCell(i + 1).value = h; });
+  syrHeader(bh, 5);
+  bh.commit();
+
+  // Example data row
+  const ex = ws.getRow(3);
+  ex.getCell(1).value = knownDonors[0]?.name || "DONOR";
+  ex.getCell(2).value = "X.1.1";
+  ex.getCell(3).value = "وصف البند";
+  ex.getCell(4).value = 50000;
+  ex.getCell(5).value = 0;
+  syrRow(ex, 0, 5, { numericCols: [4, 5], highlight: TH_WARN_FILL });
+  ex.commit();
+
+  syrPrint(ws, { titleRow: 2 });
+
+  // Donor dropdown — rows 3+ (header at row 2, data starts row 3)
+  ws.dataValidations.add("A3:A1001", {
+    type: "list", allowBlank: false,
     formulae: [`'قوائم'!$A$1:$A$${knownDonors.length}`],
-    showErrorMessage: true,
-    errorStyle: "error",
+    showErrorMessage: true, errorStyle: "error",
     errorTitle: "مانح غير صحيح",
     error: `الأسماء المتاحة: ${knownDonors.map(d => d.name).join(" | ")}`,
   });
 
   // ── Ref: مرجع الماندون ──
   const refWs = wb.addWorksheet("مرجع — الماندون");
-  refWs.addRow(["⚠️ استخدم الأسماء بالضبط كما تظهر في عمود المانح", "", "", ""]);
-  refWs.addRow(["اسم المانح", "بداية المشروع", "نهاية المشروع", "الكودات الموجودة حالياً"]);
-  for (const d of knownDonors) {
+  refWs.views = [{ rightToLeft: true }];
+  [28, 16, 16, 42].forEach((w, i) => { refWs.getColumn(i + 1).width = w; });
+
+  const rw = refWs.getRow(1);
+  rw.getCell(1).value = "⚠️ استخدم الأسماء بالضبط كما تظهر في عمود المانح";
+  rw.getCell(1).font  = { bold: true, color: { argb: "FF92400E" }, size: 10, name: "Calibri" };
+  rw.getCell(1).fill  = TH_WARN_FILL;
+  rw.height = 22;
+  rw.commit();
+
+  const rh = refWs.getRow(2);
+  ["اسم المانح", "بداية المشروع", "نهاية المشروع", "الكودات الموجودة حالياً"].forEach((h, i) => {
+    rh.getCell(i + 1).value = h;
+  });
+  syrHeader(rh, 4);
+  rh.commit();
+
+  knownDonors.forEach((d, idx) => {
     const codes = existingLines.filter(b => b.donor === d.name).map(b => b.code).join(" | ");
-    refWs.addRow([d.name, d.start || "—", d.end || "—", codes || "لا توجد بنود بعد"]);
-  }
+    const r = refWs.getRow(idx + 3);
+    [d.name, d.start || "—", d.end || "—", codes || "لا توجد بنود بعد"].forEach((v, i) => {
+      r.getCell(i + 1).value = v;
+    });
+    syrRow(r, idx, 4);
+    r.commit();
+  });
+  syrPrint(refWs, { titleRow: 2 });
 
   const buffer = await wb.xlsx.writeBuffer();
   downloadBuffer(buffer, "template_budget.xlsx");
 }
 
-export function exportBudgetData(
+export async function exportBudgetData(
   lines: BudgetLine[],
   knownDonors: { name: string; start?: string; end?: string }[]
 ) {
+  const wb   = syrWorkbook();
   const rows = lines.map(l => [l.donor, l.code, l.desc, l.total, l.spent]);
-  const ws = makeSheet(BUD_HEADERS, rows);
-  const refWs = makeDonorRefSheet(knownDonors, lines);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "الميزانية");
-  XLSX.utils.book_append_sheet(wb, refWs, "مرجع — الماندون");
-  download(wb, "budget_export.xlsx");
+
+  syrSheet(wb, "الميزانية",
+    `بيانات الميزانية — SYR Tracker`,
+    [
+      { header: "المانح",                           width: 22 },
+      { header: "كود البند",                        width: 14 },
+      { header: "الوصف",                            width: 42 },
+      { header: "الميزانية الإجمالية (USD)",        width: 26 },
+      { header: "المصروف المسبق / الخارجي (USD)",  width: 26 },
+    ],
+    rows,
+    { numericCols: [4, 5] }
+  );
+
+  // Reference sheet — donors
+  const refWs = wb.addWorksheet("مرجع — الماندون");
+  refWs.views = [{ rightToLeft: true }];
+  refWs.getColumn(1).width = 28;
+  refWs.getColumn(2).width = 16;
+  refWs.getColumn(3).width = 16;
+  refWs.getColumn(4).width = 42;
+
+  const warnRow = refWs.getRow(1);
+  warnRow.getCell(1).value = "⚠️ استخدم الأسماء بالضبط كما تظهر هنا في عمود 'المانح'";
+  warnRow.getCell(1).font  = { bold: true, color: { argb: "FF92400E" }, size: 10, name: "Calibri" };
+  warnRow.getCell(1).fill  = TH_WARN_FILL;
+  warnRow.commit();
+
+  const refHeader = refWs.getRow(2);
+  ["اسم المانح", "بداية المشروع", "نهاية المشروع", "الكودات الموجودة حالياً"].forEach((h, i) => {
+    refHeader.getCell(i + 1).value = h;
+  });
+  syrHeader(refHeader, 4);
+  refHeader.commit();
+
+  knownDonors.forEach((d, idx) => {
+    const codes = lines.filter(b => b.donor === d.name).map(b => b.code).join(" | ");
+    const r = refWs.getRow(idx + 3);
+    r.getCell(1).value = d.name;
+    r.getCell(2).value = d.start || "—";
+    r.getCell(3).value = d.end   || "—";
+    r.getCell(4).value = codes   || "لا توجد بنود بعد";
+    syrRow(r, idx, 4);
+    r.commit();
+  });
+
+  syrPrint(refWs, { titleRow: 2 });
+  downloadBuffer(await wb.xlsx.writeBuffer(), "budget_export.xlsx");
 }
 
 export async function importBudget(
@@ -530,6 +653,136 @@ function excelColLetter(n: number): string {
     n = Math.floor((n - 1) / 26);
   }
   return s;
+}
+
+// ── Shared Excel Theme Helpers ────────────────────────────────────────────────
+// Used by all SYR Tracker export functions for consistent print-ready formatting.
+
+const TH_HEADER_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
+const TH_ODD_FILL:    ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+const TH_EVEN_FILL:   ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
+const TH_TITLE_FILL:  ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8F0FE" } };
+const TH_WARN_FILL:   ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+
+const TH_CELL_BORDER = {
+  top:    { style: "thin" as const, color: { argb: "FFE2E8F0" } },
+  left:   { style: "thin" as const, color: { argb: "FFE2E8F0" } },
+  bottom: { style: "thin" as const, color: { argb: "FFE2E8F0" } },
+  right:  { style: "thin" as const, color: { argb: "FFE2E8F0" } },
+};
+
+const TH_HEADER_BORDER = {
+  top:    { style: "thin" as const, color: { argb: "FF93C5FD" } },
+  left:   { style: "thin" as const, color: { argb: "FF93C5FD" } },
+  bottom: { style: "medium" as const, color: { argb: "FF93C5FD" } },
+  right:  { style: "thin" as const, color: { argb: "FF93C5FD" } },
+};
+
+/** Create a new SYR Tracker workbook with metadata */
+function syrWorkbook(): ExcelJS.Workbook {
+  const wb = new ExcelJS.Workbook();
+  wb.creator  = "SYR Tracker";
+  wb.created  = new Date();
+  wb.modified = new Date();
+  return wb;
+}
+
+/** Apply print setup to a worksheet (landscape for wide tables) */
+function syrPrint(ws: ExcelJS.Worksheet, opts: { landscape?: boolean; titleRow?: number } = {}) {
+  ws.pageSetup.orientation      = opts.landscape ? "landscape" : "portrait";
+  ws.pageSetup.fitToPage        = true;
+  ws.pageSetup.fitToWidth       = 1;
+  ws.pageSetup.fitToHeight      = 0;
+  ws.pageSetup.showGridLines    = false;
+  ws.pageSetup.horizontalCentered = true;
+  ws.pageSetup.printTitlesRow   = opts.titleRow ? `${opts.titleRow}:${opts.titleRow}` : "2:2";
+  ws.pageSetup.margins = { left: 0.5, right: 0.5, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3 };
+  ws.headerFooter.oddFooter  = `&C&"Calibri,Regular"&8SYR Tracker — &D&R&8صفحة &P / &N`;
+}
+
+/** Style the header row of a worksheet */
+function syrHeader(row: ExcelJS.Row, numCols: number) {
+  row.height = 24;
+  for (let c = 1; c <= numCols; c++) {
+    const cell     = row.getCell(c);
+    cell.font      = { bold: true, color: { argb: "FFFFFFFF" }, size: 10, name: "Calibri" };
+    cell.fill      = TH_HEADER_FILL;
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border    = TH_HEADER_BORDER;
+  }
+}
+
+/** Style a data row with alternating fill + borders */
+function syrRow(
+  row: ExcelJS.Row,
+  rowIdx: number,          // 0-based for alternating
+  numCols: number,
+  opts: { numericCols?: number[]; rightCols?: number[]; highlight?: ExcelJS.Fill } = {}
+) {
+  const fill = opts.highlight ?? (rowIdx % 2 === 0 ? TH_EVEN_FILL : TH_ODD_FILL);
+  row.height = 18;
+  for (let c = 1; c <= numCols; c++) {
+    const cell  = row.getCell(c);
+    cell.fill   = fill;
+    cell.border = TH_CELL_BORDER;
+    cell.font   = { size: 10, name: "Calibri" };
+    if (opts.numericCols?.includes(c)) {
+      cell.numFmt    = "#,##0";
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+    } else {
+      cell.alignment = { horizontal: "right", vertical: "middle" };
+    }
+  }
+}
+
+/** Add a title row that spans all columns, then a styled header row, then data rows.
+ *  Returns the worksheet. Column widths are set via colDefs.
+ */
+function syrSheet(
+  wb: ExcelJS.Workbook,
+  sheetName: string,
+  title: string,
+  colDefs: { header: string; width: number }[],
+  dataRows: (string | number | null | undefined)[][],
+  opts: {
+    landscape?:   boolean;
+    numericCols?: number[];   // 1-based column indices treated as numbers
+    warnRows?:    number[];   // 0-based data-row indices to highlight in amber
+  } = {}
+): ExcelJS.Worksheet {
+  const ws  = wb.addWorksheet(sheetName);
+  ws.views  = [{ rightToLeft: true }];
+  const n   = colDefs.length;
+
+  // Column widths
+  colDefs.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+
+  // Row 1: title
+  ws.mergeCells(1, 1, 1, n);
+  const tc    = ws.getCell(1, 1);
+  tc.value     = title;
+  tc.font      = { bold: true, size: 13, color: { argb: "FF1E3A5F" }, name: "Calibri" };
+  tc.alignment = { horizontal: "center", vertical: "middle" };
+  tc.fill      = TH_TITLE_FILL;
+  ws.getRow(1).height = 30;
+
+  // Row 2: header
+  const hr = ws.getRow(2);
+  colDefs.forEach((c, i) => { hr.getCell(i + 1).value = c.header; });
+  syrHeader(hr, n);
+  hr.commit();
+
+  // Rows 3+: data
+  dataRows.forEach((rd, idx) => {
+    const r = ws.getRow(idx + 3);
+    rd.forEach((v, ci) => { r.getCell(ci + 1).value = v ?? null; });
+    const hi = opts.warnRows?.includes(idx) ? TH_WARN_FILL : undefined;
+    syrRow(r, idx, n, { numericCols: opts.numericCols, highlight: hi });
+    r.commit();
+  });
+
+  syrPrint(ws, { landscape: opts.landscape, titleRow: 2 });
+  return ws;
 }
 
 export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location[]) {
@@ -665,21 +918,67 @@ export async function exportPRsTemplate(budgetLines: BudgetLine[], locations: Lo
     errorTitle: "موقع غير موجود", error: "اختر موقع التسليم من القائمة",
   });
 
+  // Also style the main data sheet header
+  ws.views = [{ rightToLeft: true }];
+  const wsHdr = ws.getRow(1);
+  syrHeader(wsHdr, 8);
+  wsHdr.height = 24;
+  wsHdr.commit();
+  syrPrint(ws, { landscape: true, titleRow: 1 });
+
   // ── مرجع — بنود الميزانية ───────────────────────────────────────────────────
   const budRef = wb.addWorksheet("مرجع — بنود الميزانية");
-  budRef.addRow(["⚠️ استخدم قيم المانح والكود بالضبط كما تظهر هنا", "", "", "", ""]);
-  budRef.addRow(["المانح", "كود البند", "وصف البند", "الميزانية الإجمالية ($)", "المتاح التقريبي ($)"]);
-  for (const b of budgetLines) {
-    budRef.addRow([b.donor, b.code, b.desc, b.total, Math.max(0, b.total - b.spent)]);
-  }
+  budRef.views = [{ rightToLeft: true }];
+  [20, 14, 42, 22, 20].forEach((w, i) => { budRef.getColumn(i + 1).width = w; });
+
+  const bw = budRef.getRow(1);
+  bw.getCell(1).value = "⚠️ استخدم قيم المانح والكود بالضبط كما تظهر هنا";
+  bw.getCell(1).font  = { bold: true, color: { argb: "FF92400E" }, size: 10, name: "Calibri" };
+  bw.getCell(1).fill  = TH_WARN_FILL;
+  bw.height = 22; bw.commit();
+
+  const bh2 = budRef.getRow(2);
+  ["المانح", "كود البند", "وصف البند", "الميزانية الإجمالية ($)", "المتاح التقريبي ($)"].forEach((h, i) => {
+    bh2.getCell(i + 1).value = h;
+  });
+  syrHeader(bh2, 5); bh2.commit();
+
+  budgetLines.forEach((b, idx) => {
+    const r = budRef.getRow(idx + 3);
+    [b.donor, b.code, b.desc, b.total, Math.max(0, b.total - b.spent)].forEach((v, i) => {
+      r.getCell(i + 1).value = v;
+    });
+    syrRow(r, idx, 5, { numericCols: [4, 5] });
+    r.commit();
+  });
+  syrPrint(budRef, { titleRow: 2 });
 
   // ── مرجع — المواقع ──────────────────────────────────────────────────────────
   const locRef = wb.addWorksheet("مرجع — المواقع");
-  locRef.addRow(["⚠️ استخدم قيم المنطقة والموقع بالضبط كما تظهر هنا", "", "", ""]);
-  locRef.addRow(["المنطقة", "اسم الموقع", "النوع", "المانح المرتبط"]);
-  for (const l of locations.filter(loc => loc.active)) {
-    locRef.addRow([l.area, l.name, l.type, l.donor !== "none" ? l.donor : "—"]);
-  }
+  locRef.views = [{ rightToLeft: true }];
+  [20, 30, 18, 18].forEach((w, i) => { locRef.getColumn(i + 1).width = w; });
+
+  const lw = locRef.getRow(1);
+  lw.getCell(1).value = "⚠️ استخدم قيم المنطقة والموقع بالضبط كما تظهر هنا";
+  lw.getCell(1).font  = { bold: true, color: { argb: "FF92400E" }, size: 10, name: "Calibri" };
+  lw.getCell(1).fill  = TH_WARN_FILL;
+  lw.height = 22; lw.commit();
+
+  const lh2 = locRef.getRow(2);
+  ["المنطقة", "اسم الموقع", "النوع", "المانح المرتبط"].forEach((h, i) => {
+    lh2.getCell(i + 1).value = h;
+  });
+  syrHeader(lh2, 4); lh2.commit();
+
+  locations.filter(loc => loc.active).forEach((l, idx) => {
+    const r = locRef.getRow(idx + 3);
+    [l.area, l.name, l.type, l.donor !== "none" ? l.donor : "—"].forEach((v, i) => {
+      r.getCell(i + 1).value = v;
+    });
+    syrRow(r, idx, 4);
+    r.commit();
+  });
+  syrPrint(locRef, { titleRow: 2 });
 
   const buffer = await wb.xlsx.writeBuffer();
   downloadBuffer(buffer, "template_purchase_requests.xlsx");
@@ -896,6 +1195,7 @@ export async function exportManagementReport(
     { width: 22 }, { width: 18 }, { width: 18 },
     { width: 18 }, { width: 18 }, { width: 16 }, { width: 24 },
   ];
+  syrPrint(s1, { landscape: true, titleRow: 3 });
 
   // ── Sheet 2: Line Details ──────────────────────────────────────────────────
   const s2 = wb.addWorksheet("تفاصيل البنود");
@@ -942,6 +1242,7 @@ export async function exportManagementReport(
     { width: 16 }, { width: 14 }, { width: 14 }, { width: 16 },
     { width: 18 }, { width: 16 }, { width: 8  }, { width: 24 },
   ];
+  syrPrint(s2, { landscape: true, titleRow: 3 });
 
   // ── Sheet 3: Overrun Lines ─────────────────────────────────────────────────
   const overrunLines = budgetLines.filter(l => lineStats(l.donor, l.code).available < 0);
@@ -993,6 +1294,7 @@ export async function exportManagementReport(
     { width: 20 }, { width: 14 }, { width: 40 },
     { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 16 },
   ];
+  syrPrint(s3, { landscape: true, titleRow: 3 });
 
   const buffer = await wb.xlsx.writeBuffer();
   downloadBuffer(buffer, `SYR_Budget_Report_${dateSlug}.xlsx`);
