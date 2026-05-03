@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CalendarDays, Pencil, Trash2, Plus, Check, X, FileDown, Download, Upload, CheckCircle, AlertTriangle } from "lucide-react";
 import { exportBudgetTemplate, exportBudgetData, importBudget } from "@/utils/excelIO";
 
-interface ImportResult { added: number; skipped: number; errors: string[]; }
+interface ImportResult { added: number; skipped: number; errors: string[]; unknownDonors: string[]; }
 
 function pct(part: number, total: number): number {
   if (total === 0) return 0;
@@ -55,17 +55,19 @@ export function BudgetView() {
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const donorNames = DONORS.map(d => d.name);
+
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setImporting(true);
     setImportResult(null);
     try {
-      const { added, skipped, errors } = await importBudget(file, budgetLines);
+      const { added, skipped, errors, unknownDonors } = await importBudget(file, budgetLines, donorNames);
       for (const line of added) addBudgetLine(line);
-      setImportResult({ added: added.length, skipped, errors });
+      setImportResult({ added: added.length, skipped, errors, unknownDonors });
     } catch (err) {
-      setImportResult({ added: 0, skipped: 0, errors: [String(err)] });
+      setImportResult({ added: 0, skipped: 0, errors: [String(err)], unknownDonors: [] });
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -194,16 +196,16 @@ export function BudgetView() {
         <div className="flex flex-wrap gap-2 items-center">
           <Button
             variant="outline" size="sm"
-            onClick={() => exportBudgetTemplate()}
+            onClick={() => exportBudgetTemplate(DONORS, budgetLines)}
             className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
-            title="تحميل نموذج Excel فارغ لملء البيانات"
+            title="تحميل نموذج Excel فارغ — يتضمن ورقة مرجعية بأسماء الماندين الصحيحة"
           >
             <FileDown className="h-4 w-4" />
             تحميل النموذج
           </Button>
           <Button
             variant="outline" size="sm"
-            onClick={() => exportBudgetData(budgetLines)}
+            onClick={() => exportBudgetData(budgetLines, DONORS)}
             className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
             title="تصدير بنود الميزانية الحالية إلى Excel"
           >
@@ -239,21 +241,45 @@ export function BudgetView() {
       </div>
 
       {importResult && (
-        <div className={`rounded-lg border px-4 py-3 text-sm flex items-start gap-3 ${
-          importResult.errors.length > 0 && importResult.added === 0
+        <div className={`rounded-lg border px-4 py-3 text-sm space-y-1.5 ${
+          importResult.unknownDonors.length > 0
+            ? "bg-amber-50 border-amber-300 text-amber-900"
+            : importResult.errors.length > 0 && importResult.added === 0
             ? "bg-red-50 border-red-200 text-red-800"
             : "bg-emerald-50 border-emerald-200 text-emerald-800"
         }`}>
-          {importResult.added > 0
-            ? <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          }
-          <div>
-            {importResult.added > 0 && <p>✓ تمت إضافة <strong>{importResult.added}</strong> بند ميزانية بنجاح</p>}
-            {importResult.skipped > 0 && <p>⟳ تم تخطي <strong>{importResult.skipped}</strong> (موجود مسبقاً)</p>}
-            {importResult.errors.map((e, i) => <p key={i} className="text-red-700">✗ {e}</p>)}
+          <div className="flex items-start gap-3">
+            {importResult.added > 0
+              ? <CheckCircle className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+              : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            }
+            <div className="flex-1 space-y-1">
+              {importResult.added > 0 && (
+                <p className="text-emerald-800">✓ تمت إضافة <strong>{importResult.added}</strong> بند ميزانية بنجاح</p>
+              )}
+              {importResult.skipped > 0 && (
+                <p className="text-slate-600">⟳ تم تخطي <strong>{importResult.skipped}</strong> (موجود مسبقاً)</p>
+              )}
+              {importResult.unknownDonors.length > 0 && (
+                <div className="bg-amber-100 border border-amber-300 rounded-md p-2.5 mt-1">
+                  <p className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    أسماء ماندين غير معروفة — تم رفض بنودها:
+                  </p>
+                  {importResult.unknownDonors.map((d, i) => (
+                    <p key={i} className="font-mono text-amber-800 text-xs">«{d}»</p>
+                  ))}
+                  <p className="text-xs text-amber-700 mt-1.5">
+                    الأسماء الصحيحة: <span className="font-mono font-bold">{donorNames.join(" | ")}</span>
+                  </p>
+                </div>
+              )}
+              {importResult.errors.filter(e => !importResult.unknownDonors.some(d => e.includes(d))).map((e, i) => (
+                <p key={i} className="text-red-700 text-xs">✗ {e}</p>
+              ))}
+            </div>
+            <button onClick={() => setImportResult(null)} className="text-slate-400 hover:text-slate-600 shrink-0">✕</button>
           </div>
-          <button onClick={() => setImportResult(null)} className="mr-auto text-slate-400 hover:text-slate-600 shrink-0">✕</button>
         </div>
       )}
 

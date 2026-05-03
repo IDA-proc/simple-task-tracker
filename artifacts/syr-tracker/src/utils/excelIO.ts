@@ -1,6 +1,13 @@
 import * as XLSX from "xlsx";
 import type { Location, Supplier, BudgetLine } from "@/data/initialData";
 
+export interface BudgetImportResult {
+  added: BudgetLine[];
+  skipped: number;
+  errors: string[];
+  unknownDonors: string[];
+}
+
 function download(wb: XLSX.WorkBook, filename: string) {
   XLSX.writeFile(wb, filename);
 }
@@ -187,32 +194,73 @@ const BUD_HEADERS = [
   "المصروف المسبق / الخارجي (USD)",
 ];
 
-export function exportBudgetTemplate() {
+/** Builds a reference sheet listing all known donors + their existing codes */
+function makeDonorRefSheet(
+  knownDonors: { name: string; start?: string; end?: string }[],
+  existingLines: BudgetLine[]
+): XLSX.WorkSheet {
+  const rows: (string | number)[][] = [];
+
+  // Header
+  rows.push(["⚠️ استخدم الأسماء بالضبط كما تظهر هنا في عمود 'المانح'", "", "", ""]);
+  rows.push(["اسم المانح", "بداية المشروع", "نهاية المشروع", "الكودات الموجودة حالياً"]);
+
+  for (const d of knownDonors) {
+    const codes = existingLines
+      .filter(b => b.donor === d.name)
+      .map(b => b.code)
+      .join(" | ");
+    rows.push([d.name, d.start || "—", d.end || "—", codes || "لا توجد بنود بعد"]);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{ wch: 28 }, { wch: 16 }, { wch: 16 }, { wch: 40 }];
+  return ws;
+}
+
+export function exportBudgetTemplate(
+  knownDonors: { name: string; start?: string; end?: string }[],
+  existingLines: BudgetLine[]
+) {
+  const firstDonor = knownDonors[0]?.name || "DONOR-NAME";
   const ws = makeSheet(BUD_HEADERS, [
-    ["GH-2612", "B.1.1", "رعاية صحية أولية - حلب", "50000", "0"],
-    ["GH-2612", "B.1.2", "توزيع مستلزمات طبية", "30000", "5000"],
+    [firstDonor, "X.1.1", "وصف البند — انسخ اسم المانح بالضبط من ورقة المرجع", 50000, 0],
   ]);
+  const refWs = makeDonorRefSheet(knownDonors, existingLines);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "الميزانية");
+  XLSX.utils.book_append_sheet(wb, refWs, "مرجع — الماندون");
   download(wb, "template_budget.xlsx");
 }
 
-export function exportBudgetData(lines: BudgetLine[]) {
+export function exportBudgetData(
+  lines: BudgetLine[],
+  knownDonors: { name: string; start?: string; end?: string }[]
+) {
   const rows = lines.map(l => [l.donor, l.code, l.desc, l.total, l.spent]);
   const ws = makeSheet(BUD_HEADERS, rows);
+  const refWs = makeDonorRefSheet(knownDonors, lines);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "الميزانية");
+  XLSX.utils.book_append_sheet(wb, refWs, "مرجع — الماندون");
   download(wb, "budget_export.xlsx");
 }
 
 export async function importBudget(
   file: File,
-  existing: BudgetLine[]
-): Promise<{ added: BudgetLine[]; skipped: number; errors: string[] }> {
+  existing: BudgetLine[],
+  knownDonorNames: string[]
+): Promise<BudgetImportResult> {
   const wb = await readFile(file);
-  const rows = sheetToRows(wb);
+
+  // Always read from the first sheet called "الميزانية" if it exists, else sheet 0
+  const sheetName = wb.SheetNames.find(n => n === "الميزانية") ?? wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json<Record<string, string>>(ws, { defval: "" });
+
   const added: BudgetLine[] = [];
   const errors: string[] = [];
+  const unknownDonors: string[] = [];
   let skipped = 0;
 
   for (const row of rows) {
@@ -222,7 +270,21 @@ export async function importBudget(
     const total = parseFloat(String(row["الميزانية الإجمالية (USD)"] || "0"));
 
     if (!donor || !code) { errors.push(`سطر مفقود: المانح أو كود البند`); continue; }
-    if (isNaN(total) || total <= 0) { errors.push(`قيمة غير صحيحة للبند ${code}`); continue; }
+
+    // ── Donor validation ──────────────────────────────────────────────────────
+    if (!knownDonorNames.includes(donor)) {
+      // Try to suggest the closest known donor name
+      const suggestion = knownDonorNames.find(
+        k => k.toLowerCase().replace(/[-_ ]/g, "") === donor.toLowerCase().replace(/[-_ ]/g, "")
+      );
+      const hint = suggestion ? ` (هل تقصد: "${suggestion}"?)` : ` — الأسماء المتاحة: ${knownDonorNames.join(" | ")}`;
+      errors.push(`مانح غير معروف "${donor}"${hint}. تم تجاهل البند ${code}`);
+      if (!unknownDonors.includes(donor)) unknownDonors.push(donor);
+      continue;
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
+    if (isNaN(total) || total <= 0) { errors.push(`قيمة غير صحيحة للبند ${code} (${donor})`); continue; }
 
     if (
       existing.find(b => b.donor === donor && b.code === code) ||
@@ -237,5 +299,5 @@ export async function importBudget(
       spent: parseFloat(String(row["المصروف المسبق / الخارجي (USD)"] || "0")) || 0,
     });
   }
-  return { added, skipped, errors };
+  return { added, skipped, errors, unknownDonors };
 }
