@@ -191,6 +191,7 @@ export interface ChangelogEntry {
 
 export type PageKey =
   | "dashboard"
+  | "summary"
   | "requests"
   | "procurement"
   | "logistics"
@@ -255,24 +256,24 @@ export function defaultPermsForRole(role: string): UserPermissions {
 }
 
 function defaultPerms(role: string): UserPermissions {
-  const none: UserPermissions = { dashboard:"none",requests:"none",procurement:"none",logistics:"none",finance:"none",budget:"none",suppliers:"none",locations:"none",changelog:"none",users:"none",settings:"none" };
+  const none: UserPermissions = { dashboard:"none",summary:"none",requests:"none",procurement:"none",logistics:"none",finance:"none",budget:"none",suppliers:"none",locations:"none",changelog:"none",users:"none",settings:"none" };
   if (role === "Admin") {
-    return { dashboard:"edit",requests:"edit",procurement:"edit",logistics:"edit",finance:"edit",budget:"edit",suppliers:"edit",locations:"edit",changelog:"view",users:"edit",settings:"edit" };
+    return { dashboard:"edit",summary:"view",requests:"edit",procurement:"edit",logistics:"edit",finance:"edit",budget:"edit",suppliers:"edit",locations:"edit",changelog:"view",users:"edit",settings:"edit" };
   }
   if (role === "Management") {
-    return { ...none, dashboard:"view",requests:"view",procurement:"view",logistics:"view",finance:"view",budget:"view",changelog:"view" };
+    return { ...none, dashboard:"view",summary:"view",requests:"view",procurement:"view",logistics:"view",finance:"view",budget:"view",changelog:"view" };
   }
   if (role === "Programs") {
-    return { ...none, dashboard:"view",requests:"edit",budget:"view",locations:"edit" };
+    return { ...none, dashboard:"view",summary:"view",requests:"edit",budget:"view",locations:"edit" };
   }
   if (role === "Procurement") {
-    return { ...none, dashboard:"view",requests:"view",procurement:"edit",suppliers:"edit" };
+    return { ...none, dashboard:"view",summary:"view",requests:"view",procurement:"edit",suppliers:"edit" };
   }
   if (role === "Logistics") {
-    return { ...none, dashboard:"view",requests:"view",logistics:"edit" };
+    return { ...none, dashboard:"view",summary:"view",requests:"view",logistics:"edit" };
   }
   if (role === "Finance") {
-    return { ...none, dashboard:"view",finance:"edit",budget:"view" };
+    return { ...none, dashboard:"view",summary:"view",finance:"edit",budget:"view" };
   }
   return none;
 }
@@ -415,6 +416,7 @@ export function isCashBlocked(pr: { finSt?: string }): boolean {
 
 export const ALL_PAGES: { key: PageKey; label: string; roles: string[] }[] = [
   { key:"dashboard",    label:"لوحة التحكم",     roles:["Admin","Management","Programs","Procurement","Logistics","Finance"] },
+  { key:"summary",      label:"ملخص شامل",       roles:["Admin","Management","Programs","Procurement","Logistics","Finance"] },
   { key:"requests",     label:"الطلبات",           roles:["Admin","Programs","Procurement","Logistics","Finance"] },
   { key:"procurement",  label:"المشتريات",         roles:["Admin","Procurement"] },
   { key:"logistics",    label:"اللوجستيك",         roles:["Admin","Logistics"] },
