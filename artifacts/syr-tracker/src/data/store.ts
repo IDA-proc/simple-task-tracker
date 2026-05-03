@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-  PR, BudgetLine, Supplier, Location, ChangelogEntry, AppUser,
+  PR, PRHistoryEntry, BudgetLine, Supplier, Location, ChangelogEntry, AppUser,
   INITIAL_PRS, INITIAL_BUDGET_LINES, INITIAL_SUPPLIERS, INITIAL_LOCATIONS, INITIAL_USERS,
   PermLevel
 } from './initialData';
@@ -100,6 +100,19 @@ export const useStore = () => {
     saveState();
   };
 
+  const addPRHistory = (prId: string, entry: Omit<PRHistoryEntry, 'id'>) => {
+    const newEntry: PRHistoryEntry = { ...entry, id: Math.random().toString(36).slice(2, 9) };
+    currentState = {
+      ...currentState,
+      prs: currentState.prs.map(p =>
+        p.id === prId
+          ? { ...p, history: [...(p.history ?? []), newEntry] }
+          : p
+      ),
+    };
+    saveState();
+  };
+
   const updateUser = (id: string, updates: Partial<AppUser>) => {
     currentState = { ...currentState, users: currentState.users.map(u => u.id === id ? { ...u, ...updates } : u) };
     saveState();
@@ -138,7 +151,7 @@ export const useStore = () => {
     saveState();
   };
 
-  return { state, addPR, updatePR, addSupplier, updateSupplier, addLocation, updateLocation, addChangelog, updateUser, addUser, updateBudgetLine, addBudgetLine, deleteBudgetLine, resetData };
+  return { state, addPR, updatePR, addSupplier, updateSupplier, addLocation, updateLocation, addChangelog, addPRHistory, updateUser, addUser, updateBudgetLine, addBudgetLine, deleteBudgetLine, resetData };
 };
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────

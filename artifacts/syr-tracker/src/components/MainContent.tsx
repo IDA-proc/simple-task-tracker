@@ -14,7 +14,7 @@ import { SuppliersTable } from "./SuppliersTable";
 import { LocationsTable } from "./LocationsTable";
 import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
-import { PR } from "@/data/initialData";
+import { PR, loadStageRules } from "@/data/initialData";
 import { Plus, Lock, LayoutGrid, Table2, FileDown, Upload, CheckCircle, AlertTriangle } from "lucide-react";
 import { exportPRsTemplate, importPRs, PRImportResult } from "@/utils/excelIO";
 
@@ -71,7 +71,7 @@ function NoAccess() {
 }
 
 export function MainContent({ activeTab }: { activeTab: string }) {
-  const { state, addPR, updatePR, addChangelog } = useStore();
+  const { state, addPR, updatePR, addChangelog, addPRHistory } = useStore();
   const { user, hasPerm } = useAuth();
 
   const [isPRFormOpen, setIsPRFormOpen] = useState(false);
@@ -149,36 +149,78 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const id = generatePRId(state.prs, effectiveDateStr);
     const { _effectiveDate: _ignored, ...cleanData } = prData as Partial<PR> & { _effectiveDate?: string };
     void _ignored;
-    const newPR: PR = { ...cleanData, id, stage: 1 } as PR;
+    const now = nowTimestamp();
+    const newPR: PR = {
+      ...cleanData, id, stage: 1,
+      history: [{
+        id: Math.random().toString(36).slice(2, 9),
+        time: now,
+        who:  user?.name || "مجهول",
+        role,
+        field: "إنشاء الطلب",
+        to: `${prData.donor} / ${prData.code} — $${(prData.estCost || 0).toLocaleString()}`,
+      }],
+    } as PR;
     addPR(newPR);
     addChangelog({
       who:   user?.name || "مجهول",
       role,
       color: ROLE_CHANGELOG_COLORS[role] || "bg-slate-500",
       msg:   `أنشأ طلباً جديداً ${id} — ${prData.donor} / ${prData.code} — $${(prData.estCost || 0).toLocaleString()}`,
-      time:  nowTimestamp(),
+      time:  now,
     });
     setIsPRFormOpen(false);
   };
 
   const handleUpdatePR = (id: string, updates: Partial<PR>) => {
-    updatePR(id, updates);
     const pr = state.prs.find(p => p.id === id);
+    updatePR(id, updates);
+
+    // ── Per-field audit trail ──────────────────────────────────────────────────
+    const stageRules = loadStageRules();
+    const stageLabel = (s: number) => stageRules.find(r => r.stage === s)?.label ?? `مرحلة ${s}`;
+    type FieldDef = { label: string; fmt?: (v: string) => string };
+    const FIELDS: Partial<Record<keyof PR, FieldDef>> = {
+      stage:             { label: "المرحلة",                    fmt: v => stageLabel(Number(v)) },
+      procSt:            { label: "حالة المشتريات" },
+      finSt:             { label: "الحالة المالية" },
+      supplier:          { label: "المورد" },
+      costUSD:           { label: "التكلفة الفعلية",            fmt: v => `$${Number(v).toLocaleString()}` },
+      personPrograms:    { label: "مسؤول البرامج" },
+      personProcurement: { label: "مسؤول المشتريات" },
+      personLogistics:   { label: "مسؤول اللوجستيك" },
+      personFinance:     { label: "مسؤول المالية" },
+      prReceived:        { label: "استلام الطلب" },
+      cbaPO:             { label: "إعداد CBA/PO" },
+      cbaOK:             { label: "اعتماد CBA" },
+      agreedDel:         { label: "تاريخ التسليم المتفق عليه" },
+      actualDel:         { label: "تاريخ الاستلام الفعلي" },
+      finFileDate:       { label: "تسليم الملف للمالية" },
+      finRec:            { label: "استلام المالية للملف" },
+      payDate:           { label: "تاريخ الدفع" },
+    };
+
+    const now = nowTimestamp();
+    const who = user?.name || "مجهول";
     const changes: string[] = [];
-    if (pr) {
-      if (updates.procSt    && updates.procSt !== pr.procSt)     changes.push(`الحالة: ${updates.procSt}`);
-      if (updates.supplier  && updates.supplier !== pr.supplier)  changes.push(`المورد: ${updates.supplier}`);
-      if (updates.payDate   && !pr.payDate)                       changes.push("تم إدخال تاريخ الدفع ← مكتمل");
-      if (updates.actualDel && !pr.actualDel)                     changes.push("تم التسليم الفعلي");
-      if (updates.agreedDel && !pr.agreedDel)                     changes.push("تم تحديد تاريخ التسليم");
-      if (updates.finSt     && updates.finSt !== pr.finSt)        changes.push(`المالية: ${updates.finSt}`);
+
+    for (const [key, def] of Object.entries(FIELDS) as [keyof PR, FieldDef][]) {
+      const newVal = updates[key];
+      if (newVal === undefined || newVal === null) continue;
+      const oldVal = pr?.[key];
+      const fmt = def.fmt ?? ((v: string) => v);
+      const newStr = fmt(String(newVal));
+      const oldStr = oldVal !== undefined && oldVal !== "" ? fmt(String(oldVal)) : undefined;
+      if (newStr === oldStr) continue;
+      changes.push(`${def.label}: ${newStr}`);
+      addPRHistory(id, { time: now, who, role, field: def.label, from: oldStr, to: newStr });
     }
+
     addChangelog({
-      who:   user?.name || "مجهول",
-      role,
+      who, role,
       color: ROLE_CHANGELOG_COLORS[role] || "bg-slate-500",
       msg:   `حدّث الطلب ${id}${changes.length > 0 ? " — " + changes.join("، ") : ""}`,
-      time:  nowTimestamp(),
+      time:  now,
     });
     setEditingPR(null);
   };

@@ -1,3 +1,13 @@
+export interface PRHistoryEntry {
+  id: string;
+  time: string;       // ISO timestamp
+  who: string;        // user display name
+  role: string;       // user role key
+  field: string;      // Arabic field label (or "إنشاء الطلب")
+  from?: string;      // previous value (omitted for creation)
+  to: string;         // new value
+}
+
 export interface PR {
   id: string;
   date: string;
@@ -28,6 +38,8 @@ export interface PR {
   personProcurement?: string;
   personLogistics?: string;
   personFinance?: string;
+  // Per-PR audit trail
+  history?: PRHistoryEntry[];
 }
 
 // ─── Staff per department ──────────────────────────────────────────────────────

@@ -1,8 +1,8 @@
-import { PR, Supplier, loadStageRules } from "@/data/initialData";
+import { PR, PRHistoryEntry, Supplier, loadStageRules } from "@/data/initialData";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer } from "lucide-react";
+import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft } from "lucide-react";
 import { printPR } from "@/utils/printPR";
 
 interface Props {
@@ -33,6 +33,71 @@ function Section({ title, color, icon: Icon, children }: {
       <div className="grid grid-cols-2 gap-3">
         {children}
       </div>
+    </div>
+  );
+}
+
+const ROLE_COLORS: Record<string, string> = {
+  Admin:       "bg-slate-600",
+  Management:  "bg-rose-500",
+  Programs:    "bg-blue-500",
+  Procurement: "bg-orange-500",
+  Logistics:   "bg-emerald-500",
+  Finance:     "bg-purple-500",
+};
+
+function HistoryTimeline({ history }: { history: PRHistoryEntry[] }) {
+  if (!history || history.length === 0) {
+    return (
+      <div className="text-center py-6 text-slate-400 text-sm">
+        <History className="h-6 w-6 mx-auto mb-2 opacity-40" />
+        لا يوجد سجل تدقيق بعد
+      </div>
+    );
+  }
+  const sorted = [...history].sort((a, b) => a.time.localeCompare(b.time));
+  return (
+    <div className="space-y-0">
+      {sorted.map((entry, idx) => {
+        const isCreate = entry.field === "إنشاء الطلب";
+        const dotColor = ROLE_COLORS[entry.role] ?? "bg-slate-400";
+        const d = new Date(entry.time);
+        const dateStr = d.toLocaleDateString("ar-SY", { day: "2-digit", month: "short", year: "numeric" });
+        const timeStr = d.toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
+        return (
+          <div key={entry.id} className="flex gap-3">
+            {/* spine */}
+            <div className="flex flex-col items-center shrink-0 w-6">
+              <div className={`w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${isCreate ? "ring-2 ring-offset-1 ring-blue-300" : ""} ${dotColor}`} />
+              {idx < sorted.length - 1 && <div className="w-px flex-1 bg-slate-200 mt-1" />}
+            </div>
+            {/* content */}
+            <div className="pb-4 flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                <span className="text-xs font-bold text-slate-700">{entry.who}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full text-white font-medium ${dotColor}`}>{entry.role}</span>
+                <span className="text-[10px] text-slate-400 font-mono">{dateStr} · {timeStr}</span>
+              </div>
+              <div className="text-sm text-slate-600">
+                {isCreate ? (
+                  <span className="font-medium text-blue-700">{entry.field} — {entry.to}</span>
+                ) : (
+                  <span>
+                    <span className="font-semibold text-slate-700">{entry.field}</span>
+                    {entry.from && (
+                      <>
+                        <span className="mx-1.5 text-slate-400 line-through text-xs">{entry.from}</span>
+                        <ArrowLeft className="h-3 w-3 inline-block mx-1 text-slate-400" />
+                      </>
+                    )}
+                    <span className="font-medium text-slate-800">{entry.to}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -195,6 +260,22 @@ export function PRDetailModal({ pr, suppliers, onClose }: Props) {
               </div>
             </div>
           )}
+
+          {/* ── Audit trail ── */}
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <History className="h-4 w-4 text-slate-500" />
+              <span className="font-bold text-sm text-slate-700">سجل التدقيق</span>
+              {pr.history && pr.history.length > 0 && (
+                <span className="mr-auto text-xs bg-slate-200 text-slate-600 rounded-full px-2 py-0.5 font-mono font-bold">
+                  {pr.history.length} حدث
+                </span>
+              )}
+            </div>
+            <div className="p-4">
+              <HistoryTimeline history={pr.history ?? []} />
+            </div>
+          </div>
 
           {/* Print footer hint */}
           <div className="flex items-center gap-2 text-xs text-slate-400 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
