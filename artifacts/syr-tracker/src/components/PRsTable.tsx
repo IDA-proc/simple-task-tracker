@@ -36,7 +36,7 @@ const DEPT_COLORS: Record<string, string> = {
   finance:     "bg-purple-50 text-purple-700 border-purple-200",
 };
 const DEPT_LABELS: Record<string, string> = {
-  programs: "بر", procurement: "مش", logistics: "لو", finance: "ما",
+  programs: "Prog", procurement: "Proc", logistics: "Log", finance: "Fin",
 };
 
 function canEdit(userRole: string, pr: PR): boolean {
@@ -321,7 +321,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-500">المانح</label>
+              <label className="text-xs font-semibold text-slate-500">المانح <span className="font-normal opacity-60">Donor</span></label>
               <select value={filterDonor} onChange={e => setFilterDonor(e.target.value)}
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
                 data-testid="select-filter-donor"
@@ -330,7 +330,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-500">المرحلة</label>
+              <label className="text-xs font-semibold text-slate-500">المرحلة <span className="font-normal opacity-60">Stage</span></label>
               <select value={filterStage} onChange={e => setFilterStage(e.target.value)}
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
                 data-testid="select-filter-stage"
@@ -340,7 +340,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-500">المنطقة</label>
+              <label className="text-xs font-semibold text-slate-500">المنطقة <span className="font-normal opacity-60">Area</span></label>
               <select value={filterArea} onChange={e => setFilterArea(e.target.value)}
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
               >
@@ -348,7 +348,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-500">الموظف المسؤول</label>
+              <label className="text-xs font-semibold text-slate-500">الموظف المسؤول <span className="font-normal opacity-60">Staff</span></label>
               <select value={filterPerson} onChange={e => setFilterPerson(e.target.value)}
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
               >
@@ -356,7 +356,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-500">عتبة الشراء</label>
+              <label className="text-xs font-semibold text-slate-500">عتبة الشراء <span className="font-normal opacity-60">Proc. Method</span></label>
               <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-200"
               >
@@ -452,37 +452,47 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
           <TableHeader className="bg-slate-50">
             <TableRow>
               <TableHead
-                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                className="text-right font-bold text-slate-600 text-xs cursor-pointer hover:bg-slate-100 select-none"
                 onClick={() => handleSort("id")}
               >
-                الرقم <SortIcon col="id" sortCol={sortCol} sortDir={sortDir} />
+                <div>الرقم <SortIcon col="id" sortCol={sortCol} sortDir={sortDir} /><span className="block text-[9px] font-normal opacity-50 tracking-normal normal-case">PR No.</span></div>
               </TableHead>
               <TableHead
-                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                className="text-right font-bold text-slate-600 text-xs cursor-pointer hover:bg-slate-100 select-none"
                 onClick={() => handleSort("date")}
               >
-                التاريخ <SortIcon col="date" sortCol={sortCol} sortDir={sortDir} />
+                <div>التاريخ <SortIcon col="date" sortCol={sortCol} sortDir={sortDir} /><span className="block text-[9px] font-normal opacity-50 tracking-normal normal-case">Date</span></div>
               </TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">المانح / البند</TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الوصف</TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs">
+                <div>المانح / البند<span className="block text-[9px] font-normal opacity-50 tracking-normal">Donor / Code</span></div>
+              </TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs">
+                <div>الوصف<span className="block text-[9px] font-normal opacity-50 tracking-normal">Description</span></div>
+              </TableHead>
               <TableHead
-                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                className="text-right font-bold text-slate-600 text-xs cursor-pointer hover:bg-slate-100 select-none"
                 onClick={() => handleSort("estCost")}
               >
-                التكلفة <SortIcon col="estCost" sortCol={sortCol} sortDir={sortDir} />
+                <div>التكلفة <SortIcon col="estCost" sortCol={sortCol} sortDir={sortDir} /><span className="block text-[9px] font-normal opacity-50 tracking-normal normal-case">Cost (USD)</span></div>
               </TableHead>
               <TableHead
-                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                className="text-right font-bold text-slate-600 text-xs cursor-pointer hover:bg-slate-100 select-none"
                 onClick={() => handleSort("stage")}
               >
-                المرحلة <SortIcon col="stage" sortCol={sortCol} sortDir={sortDir} />
+                <div>المرحلة <SortIcon col="stage" sortCol={sortCol} sortDir={sortDir} /><span className="block text-[9px] font-normal opacity-50 tracking-normal normal-case">Stage</span></div>
               </TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">
-                <span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span>
+              <TableHead className="text-right font-bold text-slate-600 text-xs">
+                <div><span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span><span className="block text-[9px] font-normal opacity-50 tracking-normal">Team</span></div>
               </TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">عتبة الشراء</TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الحالة</TableHead>
-              <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-36">إجراء</TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs">
+                <div>عتبة الشراء<span className="block text-[9px] font-normal opacity-50 tracking-normal">Proc. Method</span></div>
+              </TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs">
+                <div>الحالة<span className="block text-[9px] font-normal opacity-50 tracking-normal">Status</span></div>
+              </TableHead>
+              <TableHead className="text-center font-bold text-slate-600 text-xs w-36">
+                <div>إجراء<span className="block text-[9px] font-normal opacity-50 tracking-normal">Action</span></div>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

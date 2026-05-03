@@ -39,9 +39,12 @@ export function KanbanView({ prs, onView, onEdit, userRole }: KanbanViewProps) {
           <div key={rule.stage} className="flex-shrink-0 w-72 flex flex-col gap-2">
             {/* Column header */}
             <div className={`rounded-lg px-3 py-2.5 ${rule.color} text-white shadow-sm`}>
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm">{rule.label}</span>
-                <span className="text-xs bg-white/20 rounded-full px-2 py-0.5 font-mono font-bold">{stagePRs.length}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold text-sm leading-tight block">{rule.label}</span>
+                  <span className="text-[10px] opacity-60 font-normal leading-tight">Stage {rule.stage}</span>
+                </div>
+                <span className="text-xs bg-white/20 rounded-full px-2 py-0.5 font-mono font-bold shrink-0">{stagePRs.length}</span>
               </div>
               {stagePRs.length > 0 && (
                 <p className="text-xs opacity-75 mt-0.5 font-mono">${totalCost.toLocaleString()}</p>

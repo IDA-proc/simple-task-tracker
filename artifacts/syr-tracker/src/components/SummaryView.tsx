@@ -125,34 +125,45 @@ export function SummaryView() {
   // KPI cards definition
   const kpis = [
     {
+      key: "total",
       label: "إجمالي الطلبات",
+      labelEn: "Total PRs",
       value: prs.length,
       sub: `${activePRs.length} نشط · ${completedPRs.length} مكتمل`,
+      subEn: `${activePRs.length} active · ${completedPRs.length} done`,
       icon: FileText,
       color: "text-blue-600",
       bg: "bg-blue-50",
       border: "border-r-blue-500",
     },
     {
+      key: "budget",
       label: "الميزانية المتاحة",
+      labelEn: "Available Budget",
       value: `$${available.toLocaleString()}`,
       sub: `${usedPct}% مستخدم من $${totalBudget.toLocaleString()}`,
+      subEn: `${usedPct}% used of $${totalBudget.toLocaleString()}`,
       icon: Wallet,
       color: available < 0 ? "text-red-600" : "text-emerald-600",
       bg: available < 0 ? "bg-red-50" : "bg-emerald-50",
       border: available < 0 ? "border-r-red-500" : "border-r-emerald-500",
     },
     {
+      key: "committed",
       label: "الالتزامات النشطة",
+      labelEn: "Active Commitments",
       value: `$${committed.toLocaleString()}`,
       sub: `مصروف: $${totalSpent.toLocaleString()}`,
+      subEn: `Spent: $${totalSpent.toLocaleString()}`,
       icon: TrendingUp,
       color: "text-purple-600",
       bg: "bg-purple-50",
       border: "border-r-purple-500",
     },
     {
+      key: "overdue",
       label: "متأخرات التسليم",
+      labelEn: "Overdue Deliveries",
       value: overduePRs.length,
       sub: overduePRs.length > 0 ? `أقدم: ${
         Math.max(...overduePRs.map(p => {
@@ -160,24 +171,36 @@ export function SummaryView() {
           return d ? daysBetween(d, now) : 0;
         }))
       } يوم` : "لا يوجد",
+      subEn: overduePRs.length > 0 ? `Oldest: ${
+        Math.max(...overduePRs.map(p => {
+          const d = parseDate(p.reqDelivery);
+          return d ? daysBetween(d, now) : 0;
+        }))
+      } days` : "None",
       icon: Clock,
       color: overduePRs.length > 0 ? "text-red-600" : "text-slate-400",
       bg: overduePRs.length > 0 ? "bg-red-50" : "bg-slate-50",
       border: overduePRs.length > 0 ? "border-r-red-500" : "border-r-slate-300",
     },
     {
+      key: "completed",
       label: "طلبات مكتملة",
+      labelEn: "Completed PRs",
       value: completedPRs.length,
       sub: `قيمة: $${prPaid.toLocaleString()}`,
+      subEn: `Value: $${prPaid.toLocaleString()}`,
       icon: CheckCircle2,
       color: "text-emerald-600",
       bg: "bg-emerald-50",
       border: "border-r-emerald-500",
     },
     {
+      key: "overrun",
       label: "تجاوزات الميزانية",
+      labelEn: "Budget Overruns",
       value: Object.values(budgetOverrun).filter(Boolean).length,
       sub: `${overrunCount} طلب على بنود متجاوِزة`,
+      subEn: `${overrunCount} PRs on overrun lines`,
       icon: AlertTriangle,
       color: Object.values(budgetOverrun).some(Boolean) ? "text-red-600" : "text-slate-400",
       bg: Object.values(budgetOverrun).some(Boolean) ? "bg-red-50" : "bg-slate-50",
@@ -217,15 +240,21 @@ export function SummaryView() {
 
       {/* ── KPI cards ── */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-        {kpis.map(({ label, value, sub, icon: Icon, color, bg, border }) => (
-          <Card key={label} className={`border-r-4 ${border} shadow-sm`}>
+        {kpis.map(({ key, label, labelEn, value, sub, subEn, icon: Icon, color, bg, border }) => (
+          <Card key={key} className={`border-r-4 ${border} shadow-sm`}>
             <CardContent className="p-4">
               <div className={`${bg} w-8 h-8 rounded-lg flex items-center justify-center mb-2`}>
                 <Icon className={`h-4 w-4 ${color}`} />
               </div>
-              <p className="text-xs text-slate-500 mb-1">{label}</p>
+              <div className="mb-1">
+                <p className="text-xs text-slate-500 leading-tight">{label}</p>
+                <p className="text-[9px] text-slate-400 leading-tight">{labelEn}</p>
+              </div>
               <p className={`text-xl font-bold font-mono ${color}`}>{value}</p>
-              <p className="text-xs text-slate-400 mt-0.5 leading-tight">{sub}</p>
+              <div className="mt-0.5 leading-tight">
+                <p className="text-xs text-slate-400">{sub}</p>
+                <p className="text-[9px] text-slate-300">{subEn}</p>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -297,17 +326,30 @@ export function SummaryView() {
             <thead>
               <tr className="bg-slate-800 text-white text-xs">
                 {[
-                  "رقم الطلب", "التاريخ", "المانح", "الكود",
-                  "المنطقة", "الموقع", "الوصف",
-                  "التكلفة التقديرية", "التكلفة الفعلية",
-                  "تاريخ التسليم المطلوب", "تاريخ التسليم الفعلي",
-                  "مقدم الطلب", "المورد",
-                  "البرامج", "المشتريات", "اللوجستيك", "المالية",
-                  "المرحلة", "حالة المشتريات", "الحالة المالية",
-                  "ملاحظات",
-                ].map(h => (
-                  <th key={h} className="px-3 py-2.5 text-right font-semibold whitespace-nowrap border-l border-slate-700 last:border-l-0">
-                    {h}
+                  ["رقم الطلب", "PR No."],
+                  ["التاريخ", "Date"],
+                  ["المانح", "Donor"],
+                  ["الكود", "Code"],
+                  ["المنطقة", "Area"],
+                  ["الموقع", "Location"],
+                  ["الوصف", "Description"],
+                  ["التكلفة التقديرية", "Est. Cost"],
+                  ["التكلفة الفعلية", "Act. Cost"],
+                  ["تاريخ التسليم المطلوب", "Req. Delivery"],
+                  ["تاريخ التسليم الفعلي", "Act. Delivery"],
+                  ["مقدم الطلب", "Requestor"],
+                  ["المورد", "Supplier"],
+                  ["البرامج", "Programs"],
+                  ["المشتريات", "Procurement"],
+                  ["اللوجستيك", "Logistics"],
+                  ["المالية", "Finance"],
+                  ["المرحلة", "Stage"],
+                  ["حالة المشتريات", "Proc. Status"],
+                  ["الحالة المالية", "Fin. Status"],
+                  ["ملاحظات", "Notes"],
+                ].map(([ar, en]) => (
+                  <th key={ar} className="px-3 py-2.5 text-right font-semibold whitespace-nowrap border-l border-slate-700 last:border-l-0">
+                    <div>{ar}<span className="block text-[9px] font-normal opacity-50 tracking-normal">{en}</span></div>
                   </th>
                 ))}
               </tr>
