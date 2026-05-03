@@ -71,6 +71,16 @@ export interface PRHistoryEntry {
   to: string;         // new value
 }
 
+export interface PRSignature {
+  userId: string;
+  name: string;
+  role: string;
+  department: string;
+  order: number;
+  signedAt?: string;   // ISO timestamp when signed
+  comment?: string;
+}
+
 export interface PR {
   id: string;
   date: string;
@@ -102,6 +112,11 @@ export interface PR {
   personLogistics?: string;
   personFinance?: string;
   procurementMethod?: string; // عتبة الشراء المختارة
+  // Issuance workflow
+  issuanceStatus?: 'draft' | 'pending_signatures' | 'submitted';
+  signatures?: PRSignature[];
+  submittedAt?: string;        // ISO when fully signed & submitted
+  createdBy?: string;          // userId of creator
   // Per-PR audit trail
   history?: PRHistoryEntry[];
 }

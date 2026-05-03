@@ -16,10 +16,13 @@ interface ShellProps {
 // Tab definitions per role — each role gets Dashboard + their specific tabs
 const SUMMARY_TAB = { key: "summary", label: "ملخص شامل", page: "summary" };
 
+const ISSUANCE_TAB = { key: "issuance", label: "اصدار طلب شراء", page: "issuance" };
+
 const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> = {
   Admin: [
     { key: "dashboard",   label: "لوحة التحكم",     page: "dashboard" },
     SUMMARY_TAB,
+    ISSUANCE_TAB,
     { key: "requests",    label: "البرامج",           page: "requests" },
     { key: "procurement", label: "المشتريات",         page: "procurement" },
     { key: "logistics",   label: "اللوجستيك",         page: "logistics" },
@@ -34,6 +37,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> 
   Management: [
     { key: "dashboard",  label: "لوحة التحكم",   page: "dashboard" },
     SUMMARY_TAB,
+    ISSUANCE_TAB,
     { key: "requests",   label: "البرامج",        page: "requests" },
     { key: "budget",     label: "الميزانية",        page: "budget" },
     { key: "procurement",label: "المشتريات",        page: "procurement" },
@@ -44,13 +48,15 @@ const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> 
   Programs: [
     { key: "dashboard",  label: "لوحة التحكم",   page: "dashboard" },
     SUMMARY_TAB,
-    { key: "requests",   label: "طلباتي",           page: "requests" },
+    ISSUANCE_TAB,
+    { key: "requests",   label: "سجل الطلبات المرفوعة", page: "requests" },
     { key: "budget",     label: "الميزانية",        page: "budget" },
     { key: "locations",  label: "المواقع",          page: "locations" },
   ],
   Procurement: [
     { key: "dashboard",  label: "لوحة التحكم",   page: "dashboard" },
     SUMMARY_TAB,
+    ISSUANCE_TAB,
     { key: "requests",   label: "الطلبات الواردة", page: "requests" },
     { key: "procurement",label: "المشتريات",        page: "procurement" },
     { key: "suppliers",  label: "الموردون",         page: "suppliers" },
@@ -58,12 +64,14 @@ const ROLE_TABS: Record<string, { key: string; label: string; page: string }[]> 
   Logistics: [
     { key: "dashboard",  label: "لوحة التحكم",   page: "dashboard" },
     SUMMARY_TAB,
+    ISSUANCE_TAB,
     { key: "requests",   label: "جدول التسليم",   page: "requests" },
     { key: "logistics",  label: "اللوجستيك",        page: "logistics" },
   ],
   Finance: [
     { key: "dashboard",  label: "لوحة التحكم",   page: "dashboard" },
     SUMMARY_TAB,
+    ISSUANCE_TAB,
     { key: "requests",   label: "الملفات المالية", page: "requests" },
     { key: "finance",    label: "المالية",           page: "finance" },
     { key: "budget",     label: "الميزانية",        page: "budget" },

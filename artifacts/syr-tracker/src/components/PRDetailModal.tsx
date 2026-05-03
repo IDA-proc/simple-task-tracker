@@ -158,6 +158,7 @@ function HistoryTimeline({ history }: { history: PRHistoryEntry[] }) {
 
 export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
   const stageRules = loadStageRules();
+  const thresholds = loadProcThresholds();
   const maxStage   = stageRules[stageRules.length - 1]?.stage ?? 6;
   const stageRule  = stageRules.find(r => r.stage === pr.stage);
   const supplier   = suppliers.find(s => s.name === pr.supplier);

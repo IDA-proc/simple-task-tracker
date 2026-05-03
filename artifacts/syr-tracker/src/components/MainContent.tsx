@@ -14,6 +14,7 @@ import { SuppliersTable } from "./SuppliersTable";
 import { LocationsTable } from "./LocationsTable";
 import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
+import { IssuanceView } from "./IssuanceView";
 import { PR, loadStageRules } from "@/data/initialData";
 import { Plus, Lock, LayoutGrid, Table2, FileDown, Upload, CheckCircle, AlertTriangle } from "lucide-react";
 import { exportPRsTemplate, importPRs, PRImportResult } from "@/utils/excelIO";
@@ -86,8 +87,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
 
   const stageFilter = PR_STAGE_FILTER[activeTab];
   const displayPRs = useMemo(() => {
-    if (!stageFilter) return state.prs;
-    return state.prs.filter(p => stageFilter(p.stage));
+    // Exclude draft/pending PRs from all operational tabs — they belong in the issuance tab
+    const withoutIssuanceDrafts = state.prs.filter(
+      p => p.issuanceStatus !== 'draft' && p.issuanceStatus !== 'pending_signatures'
+    );
+    if (!stageFilter) return withoutIssuanceDrafts;
+    return withoutIssuanceDrafts.filter(p => stageFilter(p.stage));
   }, [state.prs, activeTab]);
 
   // Compute budget overrun: sum all PR estCosts per donor+code vs what's available
@@ -232,6 +237,9 @@ export function MainContent({ activeTab }: { activeTab: string }) {
 
     case "summary":
       return <SummaryView />;
+
+    case "issuance":
+      return <IssuanceView />;
 
     case "budget":
       if (!hasPerm("budget")) return <NoAccess />;
