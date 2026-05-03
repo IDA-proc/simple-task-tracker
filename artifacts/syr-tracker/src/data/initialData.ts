@@ -113,6 +113,58 @@ export function saveSupplierCategories(cats: string[]): void {
   localStorage.setItem(CATS_KEY, JSON.stringify(cats));
 }
 
+// ─── Procurement Statuses ───────────────────────────────────────────────────
+const PROC_ST_KEY = "syr_proc_statuses_v1";
+
+export const DEFAULT_PROC_STATUSES: string[] = [
+  "Collecting Quotations",
+  "CBA & PO Preparation",
+  "Pending for Delivery",
+  "Pending for Payment",
+  "Received",
+  "COMPLETED",
+  "CANCELLED",
+];
+
+export function loadProcStatuses(): string[] {
+  try {
+    const s = localStorage.getItem(PROC_ST_KEY);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch { /* ignore */ }
+  return [...DEFAULT_PROC_STATUSES];
+}
+
+export function saveProcStatuses(list: string[]): void {
+  localStorage.setItem(PROC_ST_KEY, JSON.stringify(list));
+}
+
+// ─── Finance / Cash Statuses ────────────────────────────────────────────────
+const FIN_ST_KEY = "syr_fin_statuses_v1";
+
+export const DEFAULT_FIN_STATUSES: string[] = [
+  "تم تسليم الملف بانتظار دفع PTT",
+  "تم التنفيذ وبحاجة لدفع كاش",
+  "لم يتم التنفيذ بسبب عدم وجود كاش",
+];
+
+export function loadFinStatuses(): string[] {
+  try {
+    const s = localStorage.getItem(FIN_ST_KEY);
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch { /* ignore */ }
+  return [...DEFAULT_FIN_STATUSES];
+}
+
+export function saveFinStatuses(list: string[]): void {
+  localStorage.setItem(FIN_ST_KEY, JSON.stringify(list));
+}
+
 export interface Location {
   id: string;
   area: string;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PR, Supplier, loadDeptStaff } from "@/data/initialData";
+import { PR, Supplier, loadDeptStaff, loadProcStatuses, loadFinStatuses } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,21 +16,8 @@ interface EditPRModalProps {
   suppliers: Supplier[];
 }
 
-const PROC_STATUSES = [
-  "Collecting Quotations",
-  "CBA & PO Preparation",
-  "Pending for Delivery",
-  "Pending for Payment",
-  "Received",
-  "COMPLETED",
-  "CANCELLED",
-];
-
-const FIN_STATUSES = [
-  "تم تسليم الملف بانتظار دفع PTT",
-  "تم التنفيذ وبحاجة لدفع كاش",
-  "لم يتم التنفيذ بسبب عدم وجود كاش",
-];
+const PROC_STATUSES = loadProcStatuses();
+const FIN_STATUSES  = loadFinStatuses();
 
 const ROLE_SECTION_COLORS: Record<string, { header: string; border: string; dot: string }> = {
   Programs:    { header: "text-blue-800",   border: "border-blue-100",   dot: "bg-blue-500" },

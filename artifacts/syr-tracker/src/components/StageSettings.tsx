@@ -3,13 +3,15 @@ import {
   STAGE_RULES, StageRule,
   loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES,
   DeptStaff, loadDeptStaff, saveDeptStaff, DEFAULT_DEPT_STAFF,
+  loadProcStatuses, saveProcStatuses, DEFAULT_PROC_STATUSES,
+  loadFinStatuses, saveFinStatuses, DEFAULT_FIN_STATUSES,
 } from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users } from "lucide-react";
+import { Settings2, ChevronLeft, CheckCircle, Tags, Plus, Trash2, RotateCcw, GripVertical, Users, ClipboardList, Banknote } from "lucide-react";
 
 const STAGE_SETTINGS_KEY = "syr_stage_rules_v1";
 
@@ -87,6 +89,15 @@ export function StageSettings() {
   const [cats, setCats] = useState<string[]>(loadSupplierCategories);
   const [newCat, setNewCat] = useState("");
   const [catsSaved, setCatsSaved] = useState(false);
+
+  // Proc + Fin statuses state
+  const [procStatuses, setProcStatuses] = useState<string[]>(loadProcStatuses);
+  const [newProcSt, setNewProcSt] = useState("");
+  const [procStSaved, setProcStSaved] = useState(false);
+
+  const [finStatuses, setFinStatuses] = useState<string[]>(loadFinStatuses);
+  const [newFinSt, setNewFinSt] = useState("");
+  const [finStSaved, setFinStSaved] = useState(false);
 
   // Staff per department state
   const [staff, setStaff] = useState<DeptStaff>(loadDeptStaff);
@@ -185,6 +196,54 @@ export function StageSettings() {
     saveSupplierCategories(DEFAULT_SUPPLIER_CATEGORIES);
     setCatsSaved(true);
     setTimeout(() => setCatsSaved(false), 2000);
+  };
+
+  // Proc status handlers
+  const handleAddProcSt = () => {
+    const t = newProcSt.trim();
+    if (!t || procStatuses.includes(t)) return;
+    setProcStatuses(prev => [...prev, t]);
+    setNewProcSt("");
+    setProcStSaved(false);
+  };
+  const handleDeleteProcSt = (s: string) => {
+    setProcStatuses(prev => prev.filter(x => x !== s));
+    setProcStSaved(false);
+  };
+  const handleSaveProcSt = () => {
+    saveProcStatuses(procStatuses);
+    setProcStSaved(true);
+    setTimeout(() => setProcStSaved(false), 3000);
+  };
+  const handleResetProcSt = () => {
+    setProcStatuses([...DEFAULT_PROC_STATUSES]);
+    saveProcStatuses(DEFAULT_PROC_STATUSES);
+    setProcStSaved(true);
+    setTimeout(() => setProcStSaved(false), 2000);
+  };
+
+  // Fin status handlers
+  const handleAddFinSt = () => {
+    const t = newFinSt.trim();
+    if (!t || finStatuses.includes(t)) return;
+    setFinStatuses(prev => [...prev, t]);
+    setNewFinSt("");
+    setFinStSaved(false);
+  };
+  const handleDeleteFinSt = (s: string) => {
+    setFinStatuses(prev => prev.filter(x => x !== s));
+    setFinStSaved(false);
+  };
+  const handleSaveFinSt = () => {
+    saveFinStatuses(finStatuses);
+    setFinStSaved(true);
+    setTimeout(() => setFinStSaved(false), 3000);
+  };
+  const handleResetFinSt = () => {
+    setFinStatuses([...DEFAULT_FIN_STATUSES]);
+    saveFinStatuses(DEFAULT_FIN_STATUSES);
+    setFinStSaved(true);
+    setTimeout(() => setFinStSaved(false), 2000);
   };
 
   // Staff handlers
@@ -527,7 +586,185 @@ export function StageSettings() {
       {/* ── Divider ── */}
       <div className="border-t border-slate-200" />
 
-      {/* ── Section 3: Staff per Department ── */}
+      {/* ── Section 3: Procurement & Finance Statuses ── */}
+      <div className="space-y-8">
+
+        {/* ── 3A: Procurement Statuses ── */}
+        <div className="space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                <ClipboardList className="h-6 w-6 text-orange-500" />
+                حالات المشتريات
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                قائمة الحالات التي تظهر في عمود "الحالة" وعند تعديل الطلبات — أضف حالات جديدة أو احذف القديمة
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleResetProcSt} className="gap-1 text-sm">
+                <RotateCcw className="h-3.5 w-3.5" />
+                استعادة الافتراضي
+              </Button>
+              <Button size="sm" onClick={handleSaveProcSt} className="bg-orange-600 hover:bg-orange-700 gap-2">
+                {procStSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
+                {procStSaved ? "تم الحفظ" : "حفظ الحالات"}
+              </Button>
+            </div>
+          </div>
+
+          <Card className="shadow-sm">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex flex-wrap gap-2">
+                {procStatuses.map((st, i) => (
+                  <div
+                    key={st}
+                    className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-lg px-3 py-1.5 text-sm text-orange-900 group font-medium"
+                  >
+                    <span className="text-orange-400 font-mono text-xs mr-1">{i + 1}</span>
+                    <span>{st}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProcSt(st)}
+                      className="text-orange-400 hover:text-red-600 transition-colors opacity-50 group-hover:opacity-100 mr-0.5"
+                      title="حذف"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                {procStatuses.length === 0 && (
+                  <p className="text-sm text-slate-400 italic">لا توجد حالات — أضف حالة جديدة أدناه</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex gap-2 items-end">
+            <div className="flex-1 space-y-1">
+              <Label className="text-sm font-medium">إضافة حالة مشتريات جديدة</Label>
+              <Input
+                value={newProcSt}
+                onChange={e => setNewProcSt(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddProcSt(); } }}
+                placeholder="مثال: Under Committee Review"
+                className="text-right"
+                dir="ltr"
+              />
+            </div>
+            <Button
+              type="button"
+              onClick={handleAddProcSt}
+              disabled={!newProcSt.trim() || procStatuses.includes(newProcSt.trim())}
+              className="bg-orange-600 hover:bg-orange-700 gap-1"
+            >
+              <Plus className="h-4 w-4" />
+              إضافة
+            </Button>
+          </div>
+          {newProcSt.trim() && procStatuses.includes(newProcSt.trim()) && (
+            <p className="text-xs text-red-500">هذه الحالة موجودة بالفعل</p>
+          )}
+        </div>
+
+        {/* ── 3B: Finance / Cash Statuses ── */}
+        <div className="space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                <Banknote className="h-6 w-6 text-purple-500" />
+                حالات الملف المالي والدفع (كاش / PTT)
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                حالات الدفع والملف المالي — أي حالة تحتوي على كلمة "كاش" أو "cash" ستُصنَّف تلقائياً كـ "محجوب نقداً"
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={handleResetFinSt} className="gap-1 text-sm">
+                <RotateCcw className="h-3.5 w-3.5" />
+                استعادة الافتراضي
+              </Button>
+              <Button size="sm" onClick={handleSaveFinSt} className="bg-purple-600 hover:bg-purple-700 gap-2">
+                {finStSaved && <CheckCircle className="h-4 w-4 text-emerald-200" />}
+                {finStSaved ? "تم الحفظ" : "حفظ الحالات"}
+              </Button>
+            </div>
+          </div>
+
+          <Card className="shadow-sm">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex flex-col gap-2">
+                {finStatuses.map((st, i) => {
+                  const isCash = st.includes("كاش") || st.toLowerCase().includes("cash");
+                  return (
+                    <div
+                      key={st}
+                      className={`flex items-center gap-2 border rounded-lg px-3 py-2 text-sm group font-medium ${
+                        isCash
+                          ? "bg-red-50 border-red-200 text-red-900"
+                          : "bg-purple-50 border-purple-200 text-purple-900"
+                      }`}
+                    >
+                      <span className="text-slate-400 font-mono text-xs">{i + 1}</span>
+                      <span className="flex-1">{st}</span>
+                      {isCash && (
+                        <Badge className="text-[10px] bg-red-100 text-red-700 border-red-200 border shrink-0 font-normal py-0">
+                          محجوب كاش
+                        </Badge>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFinSt(st)}
+                        className="text-slate-400 hover:text-red-600 transition-colors opacity-50 group-hover:opacity-100"
+                        title="حذف"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+                {finStatuses.length === 0 && (
+                  <p className="text-sm text-slate-400 italic">لا توجد حالات — أضف حالة جديدة أدناه</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex gap-2 items-end">
+            <div className="flex-1 space-y-1">
+              <Label className="text-sm font-medium">إضافة حالة مالية جديدة</Label>
+              <Input
+                value={newFinSt}
+                onChange={e => setNewFinSt(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddFinSt(); } }}
+                placeholder="مثال: بانتظار تحويل بنكي"
+                className="text-right"
+              />
+            </div>
+            <Button
+              type="button"
+              onClick={handleAddFinSt}
+              disabled={!newFinSt.trim() || finStatuses.includes(newFinSt.trim())}
+              className="bg-purple-600 hover:bg-purple-700 gap-1"
+            >
+              <Plus className="h-4 w-4" />
+              إضافة
+            </Button>
+          </div>
+          {newFinSt.trim() && finStatuses.includes(newFinSt.trim()) && (
+            <p className="text-xs text-red-500">هذه الحالة موجودة بالفعل</p>
+          )}
+
+          <p className="text-xs text-slate-400 bg-slate-50 rounded-lg p-3 border border-slate-100">
+            <strong>تنبيه:</strong> أي حالة تحتوي على كلمة <strong>كاش</strong> أو <strong>cash</strong> ستُعلَّم تلقائياً بـ "محجوب كاش" في لوحة التحكم والتنبيهات.
+          </p>
+        </div>
+      </div>
+
+      {/* ── Divider ── */}
+      <div className="border-t border-slate-200" />
+
+      {/* ── Section 4: Staff per Department ── */}
       <div className="space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
