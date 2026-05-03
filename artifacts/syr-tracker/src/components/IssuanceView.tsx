@@ -9,7 +9,7 @@ import { PRForm } from "./PRForm";
 import { PRDetailModal } from "./PRDetailModal";
 import {
   FilePlus, Send, CheckCircle2, Clock, AlertCircle, ChevronLeft,
-  FileText, User, DollarSign, MapPin, Pen, Archive, X,
+  FileText, User, DollarSign, MapPin, Pen, Archive, X, Bell,
 } from "lucide-react";
 
 const ROLE_AR: Record<string, string> = {
@@ -120,11 +120,12 @@ interface PRCardProps {
   onSendForSigning?: () => void;
   onSign?: (slot: PRSignature) => void;
   onDelete?: () => void;
+  onRemind?: () => void;
   currentUserId: string;
   role: string;
 }
 
-function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, currentUserId, role }: PRCardProps) {
+function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, currentUserId, role }: PRCardProps) {
   const signatures = pr.signatures ?? [];
   const signed = signatures.filter(s => s.signedAt).length;
   const total  = signatures.length;
@@ -223,6 +224,18 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, currentUserId,
           <Button variant="ghost" size="sm" onClick={onDelete} className="text-red-400 hover:text-red-600 text-xs gap-1 mr-auto">
             <X className="h-3.5 w-3.5" />
             حذف المسودة
+          </Button>
+        )}
+
+        {pr.issuanceStatus === 'pending_signatures' && onRemind && (role === 'Programs' || role === 'Admin') && (
+          <Button
+            variant="ghost" size="sm"
+            onClick={onRemind}
+            className="text-blue-500 hover:text-blue-700 text-xs gap-1.5 mr-auto border border-blue-200 hover:bg-blue-50"
+            title="إرسال تذكير بالإيميل لكل من لم يوقّع بعد"
+          >
+            <Bell className="h-3.5 w-3.5" />
+            تذكير
           </Button>
         )}
       </div>
@@ -443,6 +456,26 @@ export function IssuanceView() {
     setSigningSlot(null);
   };
 
+  // ── Send reminder emails to all unsigned signatories ─────────────────────────
+  const handleRemind = (pr: PR) => {
+    const unsigned = (pr.signatures ?? [])
+      .filter(s => !s.signedAt)
+      .sort((a, b) => a.order - b.order);
+    const recipients = unsigned
+      .map(s => ({ name: s.name, email: getEmail(s.userId) }))
+      .filter(r => r.email);
+    if (recipients.length === 0) return;
+    api.notifySignatures({
+      to: recipients,
+      prId: pr.id,
+      prDesc: pr.desc,
+      prCost: pr.estCost,
+      prMethod: pr.procurementMethod,
+      allSignatories: (pr.signatures ?? []).sort((a, b) => a.order - b.order).map(s => s.name),
+      appUrl: window.location.origin,
+    }).catch(() => {});
+  };
+
   // ── Delete draft ──────────────────────────────────────────────────────────────
   const handleDeleteDraft = (pr: PR) => {
     if (!confirm(`هل تريد حذف مسودة الطلب ${pr.id}؟`)) return;
@@ -548,6 +581,7 @@ export function IssuanceView() {
                     pr={pr}
                     onView={() => setViewingPR(pr)}
                     onSign={(slot) => { setSigningPR(pr); setSigningSlot(slot); }}
+                    onRemind={() => handleRemind(pr)}
                     currentUserId={userId}
                     role={role}
                   />

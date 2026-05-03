@@ -1,7 +1,6 @@
 import { ReactNode, useState } from "react";
 import { useAuth } from "@/data/store";
-import { isCashBlocked } from "@/data/initialData";
-import { ROLE_ARABIC, ROLE_COLORS } from "@/data/initialData";
+import { isCashBlocked, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
 import { useStore } from "@/data/store";
@@ -105,10 +104,15 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
 
   const rawTabs = ROLE_TABS[user.role] || ROLE_TABS["Programs"];
 
-  // Filter by permissions
+  // Filter by permissions.
+  // If a key is missing from the user's stored permissions, fall back to the
+  // role's default — so newly added pages are visible without manual DB updates.
   const tabs = rawTabs.filter(tab => {
     if (user.role === "Admin") return true;
-    const perm = user.permissions[tab.page] || "none";
+    const stored = user.permissions[tab.page];
+    const perm   = stored !== undefined
+      ? stored
+      : (defaultPermsForRole(user.role)[tab.page] ?? "none");
     return perm !== "none";
   });
 
