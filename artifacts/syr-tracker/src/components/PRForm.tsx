@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { PR, BudgetLine, Location, DONORS, loadProcThresholds, suggestThreshold } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,8 @@ interface PRFormProps {
 }
 
 export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PRFormProps) {
+  const t = useT();
+  const { isEn } = useLang();
   const { state } = useStore();
   const [donor, setDonor] = useState("");
   const [code, setCode] = useState("");
@@ -101,9 +104,9 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto" dir="rtl">
+      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-blue-800">إنشاء طلب شراء جديد</DialogTitle>
+          <DialogTitle className="text-lg font-bold text-blue-800">{t("إنشاء طلب شراء جديد", "Create New Purchase Request")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5 pt-2">
 
@@ -111,7 +114,7 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
           <div className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center gap-4 ${isBackdated ? "bg-amber-50 border-amber-200" : "bg-blue-50 border-blue-200"}`}>
             <div className="space-y-1 flex-1">
               <Label className={`text-xs font-bold uppercase tracking-wide ${isBackdated ? "text-amber-700" : "text-blue-700"}`}>
-                تاريخ الطلب الفعلي
+                {t("تاريخ الطلب الفعلي", "Effective Request Date")}
               </Label>
               <input
                 type="date"
@@ -122,15 +125,15 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
               />
               {isBackdated && (
                 <p className="text-xs text-amber-600 font-medium">
-                  ⚠️ تاريخ بأثر رجعي — الرقم سيعكس شهر {new Date(effectiveDate).toLocaleDateString("ar-SY", { month: "long", year: "numeric" })}
+                  ⚠️ {t(`تاريخ بأثر رجعي — الرقم سيعكس شهر ${new Date(effectiveDate).toLocaleDateString("ar-SY", { month: "long", year: "numeric" })}`, `Backdated — ID will reflect ${new Date(effectiveDate).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`)}
                 </p>
               )}
               {!isBackdated && (
-                <p className="text-xs text-blue-500">التاريخ الذي يتحكم في الشهر ضمن الرقم التسلسلي</p>
+                <p className="text-xs text-blue-500">{t("التاريخ الذي يتحكم في الشهر ضمن الرقم التسلسلي", "Controls the month in the sequential PR number")}</p>
               )}
             </div>
             <div className="text-center shrink-0">
-              <p className="text-xs text-slate-400 mb-1">الرقم المتوقع</p>
+              <p className="text-xs text-slate-400 mb-1">{t("الرقم المتوقع", "Expected ID")}</p>
               <span className={`font-mono font-bold text-lg px-3 py-1.5 rounded-lg border-2 ${isBackdated ? "bg-amber-100 border-amber-300 text-amber-800" : "bg-blue-100 border-blue-300 text-blue-800"}`}>
                 {previewId}
               </span>
@@ -139,19 +142,19 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">المانح</Label>
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("المانح", "Donor")}</Label>
               <Select value={donor} onValueChange={v => { setDonor(v); setCode(""); }}>
-                <SelectTrigger dir="rtl" data-testid="select-donor"><SelectValue placeholder="اختر المانح" /></SelectTrigger>
-                <SelectContent dir="rtl">
+                <SelectTrigger data-testid="select-donor"><SelectValue placeholder={t("اختر المانح", "Select donor")} /></SelectTrigger>
+                <SelectContent>
                   {donors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">بند الميزانية</Label>
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("بند الميزانية", "Budget Line")}</Label>
               <Select value={code} onValueChange={setCode} disabled={!donor}>
-                <SelectTrigger dir="rtl" data-testid="select-budget-code"><SelectValue placeholder={donor ? "اختر البند" : "— اختر المانح أولاً —"} /></SelectTrigger>
-                <SelectContent dir="rtl">
+                <SelectTrigger data-testid="select-budget-code"><SelectValue placeholder={donor ? t("اختر البند", "Select code") : t("— اختر المانح أولاً —", "— Select donor first —")} /></SelectTrigger>
+                <SelectContent>
                   {filteredCodes.map(c => (
                     <SelectItem key={c.code} value={c.code}>
                       <span className="font-mono font-bold">{c.code}</span>
@@ -173,7 +176,7 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
                   <div className="px-4 py-3 flex items-start gap-2">
                     <CalendarDays className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">مدة المشروع</p>
+                      <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">{t("مدة المشروع", "Project Period")}</p>
                       <p className="text-xs font-mono text-slate-700">
                         {donorInfo.start || "—"} → {donorInfo.end || "—"}
                       </p>
@@ -183,12 +186,12 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
                 <div className="px-4 py-3 flex items-start gap-2">
                   <DollarSign className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">الميزانية</p>
+                    <p className="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-0.5">{t("الميزانية", "Budget")}</p>
                     <div className="text-xs font-mono space-y-0.5">
-                      <div className="text-slate-600">إجمالي: <strong>${selectedLine.total.toLocaleString()}</strong></div>
-                      <div className="text-red-600">مصروف: ${(selectedLine.spent + dynamicSpent).toLocaleString()}</div>
-                      <div className="text-amber-600">التزامات: ${committed.toLocaleString()}</div>
-                      <div className="text-emerald-700 font-bold">متاح: ${available.toLocaleString()}</div>
+                      <div className="text-slate-600">{t("إجمالي:", "Total:")} <strong>${selectedLine.total.toLocaleString()}</strong></div>
+                      <div className="text-red-600">{t("مصروف:", "Spent:")} ${(selectedLine.spent + dynamicSpent).toLocaleString()}</div>
+                      <div className="text-amber-600">{t("التزامات:", "Committed:")} ${committed.toLocaleString()}</div>
+                      <div className="text-emerald-700 font-bold">{t("متاح:", "Available:")} ${available.toLocaleString()}</div>
                     </div>
                   </div>
                 </div>
@@ -203,19 +206,19 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">المنطقة</Label>
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("المنطقة", "Region")}</Label>
               <Select value={area} onValueChange={v => { setArea(v); setCenter(""); }}>
-                <SelectTrigger dir="rtl" data-testid="select-area"><SelectValue placeholder="اختر المنطقة" /></SelectTrigger>
-                <SelectContent dir="rtl">
+                <SelectTrigger data-testid="select-area"><SelectValue placeholder={t("اختر المنطقة", "Select region")} /></SelectTrigger>
+                <SelectContent>
                   {areas.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">موقع التسليم</Label>
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("موقع التسليم", "Delivery Location")}</Label>
               <Select value={center} onValueChange={setCenter} disabled={!area}>
-                <SelectTrigger dir="rtl" data-testid="select-center"><SelectValue placeholder={area ? "اختر الموقع" : "— اختر المنطقة أولاً —"} /></SelectTrigger>
-                <SelectContent dir="rtl">
+                <SelectTrigger data-testid="select-center"><SelectValue placeholder={area ? t("اختر الموقع", "Select location") : t("— اختر المنطقة أولاً —", "— Select region first —")} /></SelectTrigger>
+                <SelectContent>
                   {filteredCenters.map(c => (
                     <SelectItem key={c.name} value={c.name}>
                       {c.name}
@@ -229,17 +232,17 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">مقدم الطلب</Label>
-              <Input required value={requestor} onChange={e => setRequestor(e.target.value)} placeholder="الاسم الكامل" data-testid="input-requestor" />
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("مقدم الطلب", "Requestor")}</Label>
+              <Input required value={requestor} onChange={e => setRequestor(e.target.value)} placeholder={t("الاسم الكامل", "Full name")} data-testid="input-requestor" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">تاريخ التسليم المطلوب</Label>
+              <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("تاريخ التسليم المطلوب", "Requested Delivery Date")}</Label>
               <Input type="date" required value={reqDelivery} onChange={e => setReqDelivery(e.target.value)} className="font-mono" data-testid="input-req-delivery" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">التكلفة التقديرية (USD)</Label>
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("التكلفة التقديرية (USD)", "Estimated Cost (USD)")}</Label>
             <Input
               type="number" required min="1"
               value={estCost} onChange={e => setEstCost(e.target.value)}
@@ -261,10 +264,10 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
                 }
                 <span className="font-medium">
                   {isOverBudget
-                    ? `تجاوز الميزانية! المتاح: $${available.toLocaleString()}`
+                    ? t(`تجاوز الميزانية! المتاح: $${available.toLocaleString()}`, `Over budget! Available: $${available.toLocaleString()}`)
                     : isNearBudget
-                    ? `تنبيه: يستهلك ${Math.round((costNum / available) * 100)}% من الرصيد — سيتبقى $${(available - costNum).toLocaleString()}`
-                    : `ميزانية كافية — سيتبقى $${(available - costNum).toLocaleString()}`
+                    ? t(`تنبيه: يستهلك ${Math.round((costNum / available) * 100)}% من الرصيد — سيتبقى $${(available - costNum).toLocaleString()}`, `Warning: uses ${Math.round((costNum / available) * 100)}% of balance — $${(available - costNum).toLocaleString()} remaining`)
+                    : t(`ميزانية كافية — سيتبقى $${(available - costNum).toLocaleString()}`, `Sufficient budget — $${(available - costNum).toLocaleString()} remaining`)
                   }
                 </span>
               </div>
@@ -273,27 +276,27 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
 
           {/* ── Procurement threshold suggestion ── */}
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">عتبة الشراء</Label>
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("عتبة الشراء", "Procurement Method")}</Label>
             <div className="flex items-center gap-3">
               <Select value={procurementMethod} onValueChange={v => setProcurementMethod(v === "_clear" ? "" : v)}>
-                <SelectTrigger dir="rtl" className="flex-1">
+                <SelectTrigger className="flex-1">
                   <SelectValue placeholder={
                     suggestedThreshold
-                      ? `مقترح: ${suggestedThreshold.name}`
-                      : "اختر عتبة الشراء (اختياري)"
+                      ? t(`مقترح: ${suggestedThreshold.name}`, `Suggested: ${suggestedThreshold.name}`)
+                      : t("اختر عتبة الشراء (اختياري)", "Select method (optional)")
                   } />
                 </SelectTrigger>
-                <SelectContent dir="rtl">
-                  <SelectItem value="_clear">— بدون تحديد —</SelectItem>
-                  {thresholds.map(t => (
-                    <SelectItem key={t.id} value={t.name}>
-                      <span className="font-semibold">{t.name}</span>
-                      {!t.isEmergency && (
+                <SelectContent>
+                  <SelectItem value="_clear">{t("— بدون تحديد —", "— None —")}</SelectItem>
+                  {thresholds.map(th => (
+                    <SelectItem key={th.id} value={th.name}>
+                      <span className="font-semibold">{th.name}</span>
+                      {!th.isEmergency && (
                         <span className="text-xs text-slate-500 mr-2">
-                          ${t.minAmount.toLocaleString()}{t.maxAmount != null ? ` — $${t.maxAmount.toLocaleString()}` : "+"}
+                          ${th.minAmount.toLocaleString()}{th.maxAmount != null ? ` — $${th.maxAmount.toLocaleString()}` : "+"}
                         </span>
                       )}
-                      {t.isEmergency && <span className="text-xs text-rose-500 mr-2">طوارئ — أي مبلغ</span>}
+                      {th.isEmergency && <span className="text-xs text-rose-500 mr-2">{t("طوارئ — أي مبلغ", "Emergency — any amount")}</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -301,23 +304,23 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
               {suggestedThreshold && !procurementMethod && (
                 <div className="flex items-center gap-1.5 text-xs bg-blue-50 border border-blue-200 text-blue-700 rounded-lg px-3 py-2 shrink-0">
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>مقترح تلقائياً: <strong>{suggestedThreshold.name}</strong></span>
+                  <span>{t("مقترح تلقائياً:", "Auto-suggested:")} <strong>{suggestedThreshold.name}</strong></span>
                 </div>
               )}
             </div>
             <p className="text-xs text-slate-400">
-              تُحدَّد تلقائياً حسب التكلفة التقديرية — يمكنك تغييرها
+              {t("تُحدَّد تلقائياً حسب التكلفة التقديرية — يمكنك تغييرها", "Auto-set based on estimated cost — you can override it")}
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">الوصف التفصيلي</Label>
-            <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder="وصف تفصيلي للطلب…" data-testid="textarea-desc" />
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("الوصف التفصيلي", "Detailed Description")}</Label>
+            <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder={t("وصف تفصيلي للطلب…", "Detailed description of the request…")} data-testid="textarea-desc" />
           </div>
 
           {overBudgetConfirmed && isOverBudget && (
-            <div className="bg-red-50 border border-red-300 rounded-lg p-3 text-sm text-red-800 font-medium text-right">
-              ⚠️ التكلفة تتجاوز الميزانية المتاحة. اضغط "إنشاء الطلب" مرة أخرى للتأكيد، أو عدّل التكلفة.
+            <div className="bg-red-50 border border-red-300 rounded-lg p-3 text-sm text-red-800 font-medium">
+              ⚠️ {t('التكلفة تتجاوز الميزانية المتاحة. اضغط "إنشاء الطلب" مرة أخرى للتأكيد، أو عدّل التكلفة.', 'Cost exceeds available budget. Click "Create PR" again to confirm, or adjust the cost.')}
             </div>
           )}
 
@@ -328,9 +331,11 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
               className={overBudgetConfirmed && isOverBudget ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"}
               data-testid="btn-submit-pr"
             >
-              {overBudgetConfirmed && isOverBudget ? "تأكيد الإنشاء رغم تجاوز الميزانية" : "إنشاء الطلب"}
+              {overBudgetConfirmed && isOverBudget
+                ? t("تأكيد الإنشاء رغم تجاوز الميزانية", "Confirm create (over budget)")
+                : t("إنشاء الطلب", "Create PR")}
             </Button>
-            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-pr">إلغاء</Button>
+            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-pr">{t("إلغاء", "Cancel")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

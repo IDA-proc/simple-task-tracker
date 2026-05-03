@@ -1,3 +1,4 @@
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { useStore, useAuth } from "@/data/store";
 import { isCashBlocked, loadStageRules } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,8 @@ function parseLooseDate(d: string): Date | null {
 }
 
 export default function Dashboard() {
+  const t = useT();
+  const { isEn } = useLang();
   const { state } = useStore();
   const { user } = useAuth();
   const { prs, budgetLines } = state;
@@ -93,19 +96,19 @@ export default function Dashboard() {
   // ── Smart insights ────────────────────────────────────────────────────
   const insights: { text: string; level: "info"|"warn"|"danger" }[] = [];
   if (cashBlockedPRs.length > 0)
-    insights.push({ text: `${cashBlockedPRs.length} طلب متوقف بسبب عدم توفر الكاش — يحتاج تدخل فوري`, level:"danger" });
+    insights.push({ text: isEn ? `${cashBlockedPRs.length} PRs blocked — need cash before execution` : `${cashBlockedPRs.length} طلب متوقف بسبب عدم توفر الكاش — يحتاج تدخل فوري`, level:"danger" });
   if (overduePRs.length > 0)
-    insights.push({ text: `${overduePRs.length} طلب تجاوز موعد التسليم المطلوب`, level:"warn" });
+    insights.push({ text: isEn ? `${overduePRs.length} PRs past requested delivery date` : `${overduePRs.length} طلب تجاوز موعد التسليم المطلوب`, level:"warn" });
   const oomDonors = donorBudgets.filter(d => d.pct >= 90);
   if (oomDonors.length > 0)
-    insights.push({ text: `تنبيه: ${oomDonors.map(d=>d.donor).join("، ")} استنفدت أكثر من 90% من ميزانيتها`, level:"warn" });
+    insights.push({ text: isEn ? `Warning: ${oomDonors.map(d=>d.donor).join(", ")} exceeded 90% of budget` : `تنبيه: ${oomDonors.map(d=>d.donor).join("، ")} استنفدت أكثر من 90% من ميزانيتها`, level:"warn" });
   const pendingPayment = prs.filter(p => p.stage === 5).length;
   if (pendingPayment > 0)
-    insights.push({ text: `${pendingPayment} طلب منتظر الدفع — مرحلة التسليم مكتملة`, level:"info" });
+    insights.push({ text: isEn ? `${pendingPayment} PRs awaiting payment — delivery complete` : `${pendingPayment} طلب منتظر الدفع — مرحلة التسليم مكتملة`, level:"info" });
   if (available < committed * 0.5)
-    insights.push({ text: `الميزانية المتاحة أقل من 50% من الالتزامات الحالية`, level:"warn" });
+    insights.push({ text: isEn ? "Available budget is less than 50% of current commitments" : "الميزانية المتاحة أقل من 50% من الالتزامات الحالية", level:"warn" });
   if (insights.length === 0)
-    insights.push({ text: "كل شيء يسير بشكل طبيعي — لا توجد تحذيرات حالياً", level:"info" });
+    insights.push({ text: isEn ? "Everything is on track — no warnings at this time" : "كل شيء يسير بشكل طبيعي — لا توجد تحذيرات حالياً", level:"info" });
 
   const insightColors = { info:"bg-blue-50 border-blue-200 text-blue-800", warn:"bg-amber-50 border-amber-200 text-amber-800", danger:"bg-red-50 border-red-200 text-red-800" };
   const insightIcons  = { info:"🔵", warn:"⚠️", danger:"🔴" };
@@ -116,31 +119,31 @@ export default function Dashboard() {
       const myDone    = prs.filter(p=>p.stage===maxStage);
       return (
         <div className="space-y-3">
-          <h3 className="font-bold text-slate-700 text-base border-r-4 border-blue-500 pr-3">معلومات قسم البرامج</h3>
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-blue-500 pr-3">{t("معلومات قسم البرامج", "Programs Section Overview")}</h3>
           <div className="grid grid-cols-3 gap-3">
             <Card className="border-r-4 border-blue-500 bg-blue-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">طلباتي النشطة</p>
+                <p className="text-xs text-slate-500">{t("طلباتي النشطة", "Active PRs")}</p>
                 <p className="text-3xl font-bold text-blue-700 font-mono">{myActive.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">مكتمل</p>
+                <p className="text-xs text-slate-500">{t("مكتمل", "Complete")}</p>
                 <p className="text-3xl font-bold text-emerald-700 font-mono">{myDone.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-red-500 bg-red-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">متأخر</p>
+                <p className="text-xs text-slate-500">{t("متأخر", "Overdue")}</p>
                 <p className="text-3xl font-bold text-red-600 font-mono">{overduePRs.length}</p>
               </CardContent>
             </Card>
           </div>
           <div className="bg-white rounded-lg border border-blue-100 p-3">
-            <p className="text-xs font-semibold text-slate-500 mb-2">الميزانية المتاحة</p>
+            <p className="text-xs font-semibold text-slate-500 mb-2">{t("الميزانية المتاحة", "Available Budget")}</p>
             <p className="text-2xl font-bold text-emerald-700 font-mono">${available.toLocaleString()}</p>
-            <p className="text-xs text-slate-400 mt-1">من إجمالي ${totalBudget.toLocaleString()}</p>
+            <p className="text-xs text-slate-400 mt-1">{t("من إجمالي", "of total")} ${totalBudget.toLocaleString()}</p>
           </div>
         </div>
       );
@@ -152,31 +155,31 @@ export default function Dashboard() {
       const waitingDel = prs.filter(p => p.stage===4);
       return (
         <div className="space-y-3">
-          <h3 className="font-bold text-slate-700 text-base border-r-4 border-orange-500 pr-3">معلومات قسم المشتريات</h3>
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-orange-500 pr-3">{t("معلومات قسم المشتريات", "Procurement Overview")}</h3>
           <div className="grid grid-cols-3 gap-3">
             <Card className="border-r-4 border-orange-500 bg-orange-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">بانتظار المعالجة</p>
+                <p className="text-xs text-slate-500">{t("بانتظار المعالجة", "Pending Processing")}</p>
                 <p className="text-3xl font-bold text-orange-700 font-mono">{pendingPO.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-indigo-500 bg-indigo-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">قيد التنفيذ</p>
+                <p className="text-xs text-slate-500">{t("قيد التنفيذ", "In Progress")}</p>
                 <p className="text-3xl font-bold text-indigo-700 font-mono">{inProgress.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-amber-500 bg-amber-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">بانتظار التسليم</p>
+                <p className="text-xs text-slate-500">{t("بانتظار التسليم", "Awaiting Delivery")}</p>
                 <p className="text-3xl font-bold text-amber-700 font-mono">{waitingDel.length}</p>
               </CardContent>
             </Card>
           </div>
           {overduePRs.length > 0 && (
             <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-              <p className="text-xs font-bold text-red-700">{overduePRs.length} طلب متأخر عن الموعد المطلوب</p>
-              {overduePRs.slice(0,2).map(p => <p key={p.id} className="text-xs text-red-600 mt-1 font-mono">{p.id} — تأخر {p.daysLate} يوم</p>)}
+              <p className="text-xs font-bold text-red-700">{overduePRs.length} {t("طلب متأخر عن الموعد المطلوب", "PRs past requested delivery date")}</p>
+              {overduePRs.slice(0,2).map(p => <p key={p.id} className="text-xs text-red-600 mt-1 font-mono">{p.id} — {t("تأخر", "late")} {p.daysLate} {t("يوم", "days")}</p>)}
             </div>
           )}
         </div>
@@ -188,23 +191,23 @@ export default function Dashboard() {
       const delivered   = prs.filter(p => p.actualDel);
       return (
         <div className="space-y-3">
-          <h3 className="font-bold text-slate-700 text-base border-r-4 border-emerald-500 pr-3">معلومات قسم اللوجستيك</h3>
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-emerald-500 pr-3">{t("معلومات قسم اللوجستيك", "Logistics Overview")}</h3>
           <div className="grid grid-cols-3 gap-3">
             <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">بانتظار التسليم</p>
+                <p className="text-xs text-slate-500">{t("بانتظار التسليم", "Awaiting Delivery")}</p>
                 <p className="text-3xl font-bold text-emerald-700 font-mono">{awaitingDel.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-blue-500 bg-blue-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">تم التسليم</p>
+                <p className="text-xs text-slate-500">{t("تم التسليم", "Delivered")}</p>
                 <p className="text-3xl font-bold text-blue-700 font-mono">{delivered.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-red-500 bg-red-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">متأخر</p>
+                <p className="text-xs text-slate-500">{t("متأخر", "Overdue")}</p>
                 <p className="text-3xl font-bold text-red-600 font-mono">{overduePRs.length}</p>
               </CardContent>
             </Card>
@@ -218,30 +221,30 @@ export default function Dashboard() {
       const cashBlocked = cashBlockedPRs;
       return (
         <div className="space-y-3">
-          <h3 className="font-bold text-slate-700 text-base border-r-4 border-purple-500 pr-3">معلومات قسم المالية</h3>
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-purple-500 pr-3">{t("معلومات قسم المالية", "Finance Overview")}</h3>
           <div className="grid grid-cols-3 gap-3">
             <Card className="border-r-4 border-purple-500 bg-purple-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">بانتظار الدفع</p>
+                <p className="text-xs text-slate-500">{t("بانتظار الدفع", "Awaiting Payment")}</p>
                 <p className="text-3xl font-bold text-purple-700 font-mono">{pendingPay.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-red-500 bg-red-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">محتاج كاش</p>
+                <p className="text-xs text-slate-500">{t("محتاج كاش", "Cash Needed")}</p>
                 <p className="text-3xl font-bold text-red-600 font-mono">{cashBlocked.length}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">مدفوع إجمالاً</p>
+                <p className="text-xs text-slate-500">{t("مدفوع إجمالاً", "Total Paid")}</p>
                 <p className="text-3xl font-bold text-emerald-700 font-mono">${prPaid.toLocaleString()}</p>
               </CardContent>
             </Card>
           </div>
           {cashBlocked.length > 0 && (
             <div className="bg-red-50 border border-red-300 rounded-lg p-3 space-y-1">
-              <p className="text-xs font-bold text-red-700 flex items-center gap-1"><Banknote className="h-3 w-3" /> طلبات تنتظر توفر الكاش:</p>
+              <p className="text-xs font-bold text-red-700 flex items-center gap-1"><Banknote className="h-3 w-3" /> {t("طلبات تنتظر توفر الكاش:", "PRs awaiting cash availability:")}</p>
               {cashBlocked.map(p => (
                 <div key={p.id} className="flex justify-between text-xs text-red-600 font-mono">
                   <span>{p.id}</span>
@@ -258,18 +261,18 @@ export default function Dashboard() {
       const totalVal = prs.reduce((s,p)=>s+(p.costUSD||p.estCost),0);
       return (
         <div className="space-y-3">
-          <h3 className="font-bold text-slate-700 text-base border-r-4 border-rose-500 pr-3">ملخص الإدارة — نظرة شاملة</h3>
+          <h3 className="font-bold text-slate-700 text-base border-r-4 border-rose-500 pr-3">{t("ملخص الإدارة — نظرة شاملة", "Management Summary — Overview")}</h3>
           <div className="grid grid-cols-2 gap-3">
             <Card className="border-r-4 border-slate-500 bg-slate-50">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">إجمالي الطلبات</p>
+                <p className="text-xs text-slate-500">{t("إجمالي الطلبات", "Total PRs")}</p>
                 <p className="text-3xl font-bold text-slate-700 font-mono">{prs.length}</p>
-                <p className="text-xs text-slate-400">{activePRs.length} نشط · {completedPRs.length} مكتمل</p>
+                <p className="text-xs text-slate-400">{activePRs.length} {t("نشط", "active")} · {completedPRs.length} {t("مكتمل", "complete")}</p>
               </CardContent>
             </Card>
             <Card className="border-r-4 border-emerald-500 bg-emerald-50/40">
               <CardContent className="p-4 text-right">
-                <p className="text-xs text-slate-500">إجمالي قيمة الطلبات</p>
+                <p className="text-xs text-slate-500">{t("إجمالي قيمة الطلبات", "Total PR Value")}</p>
                 <p className="text-2xl font-bold text-emerald-700 font-mono">${totalVal.toLocaleString()}</p>
               </CardContent>
             </Card>
@@ -278,7 +281,7 @@ export default function Dashboard() {
             <div className="bg-red-100 border-2 border-red-400 rounded-lg p-4 animate-pulse">
               <p className="font-bold text-red-800 flex items-center gap-2 text-sm">
                 <AlertTriangle className="h-4 w-4" />
-                تنبيه عاجل: {cashBlockedPRs.length} طلب متوقف بسبب عدم توفر الكاش
+                {t("تنبيه عاجل:", "Urgent Alert:")} {cashBlockedPRs.length} {t("طلب متوقف بسبب عدم توفر الكاش", "PRs blocked — cash not available")}
               </p>
               {cashBlockedPRs.map(p => (
                 <div key={p.id} className="mt-2 flex justify-between text-xs text-red-700 font-mono">
@@ -296,10 +299,10 @@ export default function Dashboard() {
     return (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label:"إجمالي الطلبات",    val:prs.length,                           sub:`${activePRs.length} نشط`,            icon:FileText,    color:"text-blue-600",   bg:"bg-blue-50",   border:"border-blue-500" },
-          { label:"الالتزامات",         val:`$${committed.toLocaleString()}`,      sub:"USD",                                  icon:DollarSign, color:"text-purple-600", bg:"bg-purple-50", border:"border-purple-500" },
-          { label:"الميزانية المتاحة", val:`$${available.toLocaleString()}`,      sub:`من $${totalBudget.toLocaleString()}`, icon:Wallet,     color:"text-emerald-600",bg:"bg-emerald-50",border:"border-emerald-500" },
-          { label:"متأخرات",            val:overduePRs.length,                     sub:"طلب متأخر",                           icon:AlertCircle,color:"text-red-600",    bg:"bg-red-50",    border:"border-red-500" },
+          { label:t("إجمالي الطلبات","Total PRs"),    val:prs.length,                           sub:`${activePRs.length} ${t("نشط","active")}`,            icon:FileText,    color:"text-blue-600",   bg:"bg-blue-50",   border:"border-blue-500" },
+          { label:t("الالتزامات","Commitments"),         val:`$${committed.toLocaleString()}`,      sub:"USD",                                  icon:DollarSign, color:"text-purple-600", bg:"bg-purple-50", border:"border-purple-500" },
+          { label:t("الميزانية المتاحة","Available Budget"), val:`$${available.toLocaleString()}`,      sub:`${t("من","of")} $${totalBudget.toLocaleString()}`, icon:Wallet,     color:"text-emerald-600",bg:"bg-emerald-50",border:"border-emerald-500" },
+          { label:t("متأخرات","Overdue"),            val:overduePRs.length,                     sub:t("طلب متأخر","PRs late"),                           icon:AlertCircle,color:"text-red-600",    bg:"bg-red-50",    border:"border-red-500" },
         ].map(({ label, val, sub, icon: Icon, color, bg, border }) => (
           <Card key={label} className={`border-r-4 ${border}`}>
             <CardContent className="p-4 flex items-center justify-between gap-3">
@@ -317,11 +320,11 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-slate-800">لوحة التحكم</h2>
+        <h2 className="text-2xl font-bold text-slate-800">{t("لوحة التحكم", "Dashboard")}</h2>
         <span className="text-xs text-slate-400 bg-slate-100 px-3 py-1 rounded-full">
-          {new Date().toLocaleDateString("ar-SY", { weekday:"long", year:"numeric", month:"long", day:"numeric" })}
+          {new Date().toLocaleDateString(isEn ? "en-GB" : "ar-SY", { weekday:"long", year:"numeric", month:"long", day:"numeric" })}
         </span>
       </div>
 
@@ -330,7 +333,7 @@ export default function Dashboard() {
         <div className="bg-red-100 border-2 border-red-500 rounded-xl p-4 flex gap-3 items-start shadow-sm">
           <Banknote className="h-6 w-6 text-red-600 shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="font-bold text-red-800 text-sm">{cashBlockedPRs.length} طلب متوقف — محتاج توفر كاش قبل التنفيذ</p>
+            <p className="font-bold text-red-800 text-sm">{cashBlockedPRs.length} {t("طلب متوقف — محتاج توفر كاش قبل التنفيذ", "PRs blocked — need cash before execution")}</p>
             <div className="mt-2 space-y-1">
               {cashBlockedPRs.map(p => (
                 <div key={p.id} className="flex justify-between text-xs text-red-700 bg-white/60 rounded px-2 py-1 font-mono">
@@ -341,6 +344,10 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
+          <p className="text-xs text-red-600 font-medium mt-2 flex items-center gap-1">
+            <AlertTriangle className="h-3 w-3 shrink-0" />
+            {t("هذه الطلبات معلقة بسبب عدم توفر الكاش — يحتاج تدخل عاجل من الإدارة المالية", "These PRs are on hold — urgent finance team action required")}
+          </p>
         </div>
       )}
 
@@ -350,7 +357,7 @@ export default function Dashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold flex items-center gap-2 text-indigo-800">
               <Pen className="h-4 w-4" />
-              طلبات إصدار بانتظار التوقيع
+              {t("طلبات إصدار بانتظار التوقيع", "PRs awaiting signatures")}
               <span className="mr-auto bg-indigo-600 text-white text-xs px-2 py-0.5 rounded-full">{sigPendingPRs.length}</span>
             </CardTitle>
           </CardHeader>
@@ -358,7 +365,7 @@ export default function Dashboard() {
             {/* Breakdown by role */}
             {sigByRole.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-500">التوقيعات المعلّقة حسب الدور</p>
+                <p className="text-xs font-semibold text-slate-500">{t("التوقيعات المعلّقة حسب الدور", "Pending signatures by role")}</p>
                 <div className="flex flex-wrap gap-2">
                   {sigByRole.map(([roleKey, count]) => (
                     <span
@@ -387,7 +394,7 @@ export default function Dashboard() {
                         <p className="text-xs text-slate-600 truncate mt-0.5" title={pr.desc}>{pr.desc}</p>
                       </div>
                       <span className="shrink-0 text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">
-                        {signed}/{total} وقّع
+                        {signed}/{total} {t("وقّع", "signed")}
                       </span>
                     </div>
                     {/* unsigned signatories row */}
@@ -412,7 +419,7 @@ export default function Dashboard() {
 
       {/* Smart Insights */}
       <div className="space-y-2">
-        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">تحليل ذكي</h3>
+        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t("تحليل ذكي", "Smart Insights")}</h3>
         <div className="space-y-2">
           {insights.map((ins, i) => (
             <div key={i} className={`rounded-lg border px-4 py-2.5 text-sm flex items-center gap-2 ${insightColors[ins.level]}`}>
@@ -430,7 +437,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="col-span-1 lg:col-span-2 shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide">مسار الطلبات — Pipeline</CardTitle>
+            <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide">{t("مسار الطلبات — Pipeline", "PR Pipeline")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {stageCounts.map(s => (
@@ -449,7 +456,7 @@ export default function Dashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold flex items-center gap-2 text-red-800">
               <AlertTriangle className="h-4 w-4" />
-              متأخرات التسليم
+              {t("متأخرات التسليم", "Overdue Deliveries")}
               {overduePRs.length > 0 && <span className="mr-auto bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">{overduePRs.length}</span>}
             </CardTitle>
           </CardHeader>
@@ -457,7 +464,7 @@ export default function Dashboard() {
             {overduePRs.length === 0 ? (
               <div className="text-center text-slate-400 py-6 flex flex-col items-center gap-2">
                 <Clock className="h-8 w-8 text-slate-300" />
-                <p className="text-sm">لا يوجد طلبات متأخرة</p>
+                <p className="text-sm">{t("لا يوجد طلبات متأخرة", "No overdue PRs")}</p>
               </div>
             ) : (
               <div className="space-y-2 max-h-52 overflow-y-auto">
@@ -465,7 +472,7 @@ export default function Dashboard() {
                   <div key={pr.id} className="bg-white p-3 rounded-lg border border-red-100 shadow-sm">
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-mono text-xs font-bold text-slate-600">{pr.id}</span>
-                      <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">+{pr.daysLate} يوم</span>
+                      <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">+{pr.daysLate} {t("يوم", "days")}</span>
                     </div>
                     <p className="text-sm text-slate-700 truncate mb-1" title={pr.desc}>{pr.desc}</p>
                     <div className="flex justify-between text-xs text-slate-400">
@@ -486,7 +493,7 @@ export default function Dashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide flex items-center gap-2">
               <MapPin className="h-4 w-4 text-emerald-500" />
-              تحليل الطلبات حسب المنطقة
+              {t("تحليل الطلبات حسب المنطقة", "PRs by Region")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -497,9 +504,9 @@ export default function Dashboard() {
                     <div className="flex items-center gap-3">
                       <span className="font-bold text-slate-800">{a.area}</span>
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">{a.active} نشط</span>
-                        <span className="bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-medium">{a.done} مكتمل</span>
-                        {a.overdue > 0 && <span className="bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-medium flex items-center gap-0.5"><AlertTriangle className="h-3 w-3" />{a.overdue} متأخر</span>}
+                        <span className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-medium">{a.active} {t("نشط", "active")}</span>
+                        <span className="bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-medium">{a.done} {t("مكتمل", "done")}</span>
+                        {a.overdue > 0 && <span className="bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-medium flex items-center gap-0.5"><AlertTriangle className="h-3 w-3" />{a.overdue} {t("متأخر", "late")}</span>}
                       </div>
                     </div>
                     <span className="font-mono text-xs font-bold text-slate-600">${a.cost.toLocaleString()}</span>
@@ -510,7 +517,7 @@ export default function Dashboard() {
                       style={{ width: `${Math.max(2, (a.cost / maxAreaCost) * 100)}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-400">{a.total} طلب إجمالاً</p>
+                  <p className="text-xs text-slate-400">{a.total} {t("طلب إجمالاً", "PRs total")}</p>
                 </div>
               ))}
             </div>
@@ -524,7 +531,7 @@ export default function Dashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold text-slate-600 uppercase tracking-wide flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-blue-500" />
-              ملخص الميزانية حسب المانح
+              {t("ملخص الميزانية حسب المانح", "Budget Summary by Donor")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -534,7 +541,7 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold text-slate-800">{db.donor}</span>
                     <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="text-slate-500">الإجمالي: <strong>${db.total.toLocaleString()}</strong></span>
+                      <span className="text-slate-500">{t("الإجمالي:", "Total:")} <strong>${db.total.toLocaleString()}</strong></span>
                       <span className={`font-bold px-2 py-0.5 rounded ${db.pct>=90?"bg-red-100 text-red-700":db.pct>=70?"bg-amber-100 text-amber-700":"bg-emerald-100 text-emerald-700"}`}>{db.pct}%</span>
                     </div>
                   </div>
@@ -544,9 +551,9 @@ export default function Dashboard() {
                     <div className="h-full bg-emerald-400 rounded-l-full flex-1" />
                   </div>
                   <div className="flex justify-between text-xs text-slate-500 font-mono">
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block"/>مصروف: ${db.spent.toLocaleString()}</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block"/>التزامات: ${db.committed.toLocaleString()}</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"/>متاح: ${db.available.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block"/>{t("مصروف:", "Spent:")} ${db.spent.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block"/>{t("التزامات:", "Committed:")} ${db.committed.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"/>{t("متاح:", "Available:")} ${db.available.toLocaleString()}</span>
                   </div>
                 </div>
               ))}

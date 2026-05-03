@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { PR, loadStageRules, loadDeptStaff, loadProcThresholds } from "@/data/initialData";
 import { exportPRsData } from "@/utils/excelIO";
 import { formatDate } from "@/utils/formatDate";
@@ -74,6 +75,8 @@ function SortIcon({ col, sortCol, sortDir }: { col: SortCol; sortCol: SortCol | 
 
 
 export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: PRsTableProps) {
+  const t = useT();
+  const { isEn } = useLang();
   const [search, setSearch] = useState("");
   const [filterDonor, setFilterDonor] = useState("الكل");
   const [filterStage, setFilterStage] = useState("الكل");
@@ -189,7 +192,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
     return lines;
   }, [prs, budgetOverrun]);
 
-  const stageLabel = (stage: number) => stageRules.find(r => r.stage === stage)?.label ?? `مرحلة ${stage}`;
+  const stageLabel = (stage: number) => stageRules.find(r => r.stage === stage)?.label ?? `${t("مرحلة", "Stage")} ${stage}`;
   const stageColor = (stage: number) => {
     const rule = stageRules.find(r => r.stage === stage);
     if (!rule) return "bg-slate-100 text-slate-700 border-slate-300";
@@ -216,7 +219,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
         <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 space-y-2">
           <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
             <TrendingUp className="h-4 w-4 shrink-0" />
-            تجاوز الميزانية — {overrunLines.length} {overrunLines.length === 1 ? "بند" : "بنود"}
+            {t("تجاوز الميزانية —", "Budget Overrun —")} {overrunLines.length} {t(overrunLines.length === 1 ? "بند" : "بنود", overrunLines.length === 1 ? "line" : "lines")}
           </div>
           <div className="grid gap-1.5">
             {overrunLines.map(l => (
@@ -224,11 +227,11 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                 <span className="font-bold text-slate-700">{l.donor}</span>
                 <span className="font-mono text-slate-500">{l.code}</span>
                 <span className="text-slate-400">·</span>
-                <span className="text-slate-600">ملتزم: <span className="font-mono font-semibold text-red-700">${l.committed.toLocaleString()}</span></span>
+                <span className="text-slate-600">{t("ملتزم:", "Committed:")} <span className="font-mono font-semibold text-red-700">${l.committed.toLocaleString()}</span></span>
                 <span className="text-slate-400">·</span>
-                <span className="text-slate-600">متاح: <span className="font-mono font-semibold text-slate-700">${l.available.toLocaleString()}</span></span>
+                <span className="text-slate-600">{t("متاح:", "Avail:")} <span className="font-mono font-semibold text-slate-700">${l.available.toLocaleString()}</span></span>
                 <span className="mr-auto bg-red-100 text-red-700 font-bold font-mono px-2 py-0.5 rounded-full text-xs">
-                  +${l.overBy.toLocaleString()} زيادة
+                  +${l.overBy.toLocaleString()} {t("زيادة", "over")}
                 </span>
               </div>
             ))}
@@ -241,10 +244,10 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
         <div className="relative flex-1 min-w-0">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
           <Input
-            placeholder="بحث بالرقم، الوصف، المورد، الموظف..."
+            placeholder={t("بحث بالرقم، الوصف، المورد، الموظف...", "Search by ID, description, supplier, staff...")}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="pr-9 text-right"
+            className={isEn ? "pl-9" : "pr-9 text-right"}
             data-testid="input-search-prs"
           />
           {search && (
@@ -261,7 +264,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
           className={`gap-1.5 shrink-0 ${activeFilters > 0 ? "border-blue-400 text-blue-700 bg-blue-50" : ""}`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
-          فلاتر
+          {t("فلاتر", "Filters")}
           {activeFilters > 0 && (
             <span className="bg-blue-600 text-white text-xs rounded-full px-1.5 py-0.5 leading-none">{activeFilters}</span>
           )}
@@ -276,24 +279,24 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
             exportPRsData(filtered, { budgetOverrun, stageLabels });
           }}
           className="gap-1.5 shrink-0 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-          title="تصدير النتائج الحالية إلى Excel مع تنسيق كامل"
+          title={t("تصدير النتائج الحالية إلى Excel مع تنسيق كامل", "Export current results to Excel")}
         >
           <Download className="h-3.5 w-3.5" />
-          تصدير Excel
+          {t("تصدير Excel", "Export Excel")}
         </Button>
 
         <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500 flex-wrap">
-          <span className="font-mono font-bold text-slate-700">{filtered.length}</span> طلب
+          <span className="font-mono font-bold text-slate-700">{filtered.length}</span> {t("طلب", "PRs")}
           {overdueCount > 0 && (
             <span className="flex items-center gap-1 text-red-600 font-medium">
               <AlertTriangle className="h-3.5 w-3.5" />
-              {overdueCount} متأخر
+              {overdueCount} {t("متأخر", "overdue")}
             </span>
           )}
           {overrunCount > 0 && (
             <span className="flex items-center gap-1 text-red-700 font-medium">
               <TrendingUp className="h-3.5 w-3.5" />
-              {overrunCount} تجاوز ميزانية
+              {overrunCount} {t("تجاوز ميزانية", "over budget")}
             </span>
           )}
         </div>
@@ -304,7 +307,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
-              <Filter className="h-3.5 w-3.5" /> فلاتر متقدمة
+              <Filter className="h-3.5 w-3.5" /> {t("فلاتر متقدمة", "Advanced Filters")}
             </p>
             {activeFilters > 0 && (
               <button
@@ -316,7 +319,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                 }}
                 className="text-xs text-red-500 hover:text-red-700 font-medium"
               >
-                مسح الكل
+                {t("مسح الكل", "Clear All")}
               </button>
             )}
           </div>
@@ -428,7 +431,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                 onChange={e => setFilterOverdue(e.target.checked)}
                 className="w-4 h-4 rounded border-slate-300 text-red-600"
               />
-              <span className="text-sm text-slate-600 font-medium">المتأخرات فقط</span>
+              <span className="text-sm text-slate-600 font-medium">{t("المتأخرات فقط", "Overdue only")}</span>
               {overdueCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overdueCount}</span>}
             </label>
             {Object.keys(budgetOverrun).length > 0 && (
@@ -439,7 +442,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                   onChange={e => setFilterOverrun(e.target.checked)}
                   className="w-4 h-4 rounded border-slate-300 text-red-700"
                 />
-                <span className="text-sm text-slate-600 font-medium">تجاوز الميزانية فقط</span>
+                <span className="text-sm text-slate-600 font-medium">{t("تجاوز الميزانية فقط", "Over budget only")}</span>
                 {overrunCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overrunCount}</span>}
               </label>
             )}
@@ -521,14 +524,14 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                           title={`تجاوز الميزانية: ملتزم $${overrun.committed.toLocaleString()} من متاح $${overrun.available.toLocaleString()}`}
                         />
                       )}
-                      {late && <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" title="متأخر عن موعد التسليم" />}
+                      {late && <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" title={t("متأخر عن موعد التسليم", "Overdue delivery")} />}
                       {pr.id}
                     </div>
                     {/* Signature path indicator */}
                     {pr.signatures && pr.signatures.length > 0 && pr.issuanceStatus === 'submitted' && (
                       <div className="flex items-center gap-0.5 mt-0.5" title={`موقَّع من ${pr.signatures.length} موقِّع`}>
                         <ShieldCheck className="h-3 w-3 text-emerald-500 shrink-0" />
-                        <span className="text-[10px] text-emerald-600 font-normal font-sans">موقَّع</span>
+                        <span className="text-[10px] text-emerald-600 font-normal font-sans">{t("موقَّع", "Signed")}</span>
                       </div>
                     )}
                   </TableCell>
@@ -594,7 +597,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                           data-testid={`btn-view-pr-${pr.id}`}
                         >
                           <Eye className="h-3 w-3" />
-                          تفاصيل
+                          {t("تفاصيل", "Details")}
                         </Button>
                       )}
                       {onEdit && editable && (
@@ -605,7 +608,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                           data-testid={`btn-edit-pr-${pr.id}`}
                         >
                           <Edit className="h-3 w-3" />
-                          تعديل
+                          {t("تعديل", "Edit")}
                         </Button>
                       )}
                     </div>
@@ -617,8 +620,8 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               <TableRow>
                 <TableCell colSpan={10} className="h-32 text-center text-slate-400 text-sm">
                   {search || activeFilters > 0
-                    ? "لا توجد نتائج مطابقة للبحث أو الفلاتر المحددة"
-                    : "لا يوجد طلبات متاحة"}
+                    ? t("لا توجد نتائج مطابقة للبحث أو الفلاتر المحددة", "No results match your search or filters")
+                    : t("لا يوجد طلبات متاحة", "No PRs available")}
                 </TableCell>
               </TableRow>
             )}

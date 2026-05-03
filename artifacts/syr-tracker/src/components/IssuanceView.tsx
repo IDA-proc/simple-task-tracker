@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { useStore, useAuth } from "@/data/store";
 import { PR, PRSignature, loadProcThresholds, loadStageRules } from "@/data/initialData";
 import { api } from "@/data/api";
@@ -55,6 +56,7 @@ interface SignDialogProps {
 function SignDialog({ pr, mySlot, onSign, onClose }: SignDialogProps) {
   const [comment, setComment] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const t = useT();
 
   const handleSign = () => {
     if (!confirming) { setConfirming(true); return; }
@@ -63,11 +65,11 @@ function SignDialog({ pr, mySlot, onSign, onClose }: SignDialogProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[480px]" dir="rtl">
+      <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle className="text-blue-800 flex items-center gap-2">
             <Pen className="h-5 w-5" />
-            توقيع الطلب — {pr.id}
+            {t("توقيع الطلب", "Sign PR")} — {pr.id}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -78,17 +80,17 @@ function SignDialog({ pr, mySlot, onSign, onClose }: SignDialogProps) {
           </div>
 
           <div className="border border-blue-100 rounded-lg p-3 bg-blue-50/40">
-            <p className="text-xs text-blue-500 font-semibold mb-1">الموقّع</p>
+            <p className="text-xs text-blue-500 font-semibold mb-1">{t("الموقّع", "Signatory")}</p>
             <p className="font-bold text-blue-800">{mySlot.name}</p>
             <p className="text-xs text-blue-600">{ROLE_AR[mySlot.role] ?? mySlot.role} — {mySlot.department}</p>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-500 block mb-1.5">ملاحظة (اختياري)</label>
+            <label className="text-xs font-semibold text-slate-500 block mb-1.5">{t("ملاحظة (اختياري)", "Note (optional)")}</label>
             <Textarea
               value={comment}
               onChange={e => setComment(e.target.value)}
-              placeholder="أضف ملاحظة أو تحفظاً على هذا الطلب…"
+              placeholder={t("أضف ملاحظة أو تحفظاً على هذا الطلب…", "Add a note or reservation on this PR…")}
               rows={3}
               className="resize-none text-sm"
             />
@@ -96,18 +98,18 @@ function SignDialog({ pr, mySlot, onSign, onClose }: SignDialogProps) {
 
           {confirming && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800 font-medium">
-              ⚠ بتوقيعك أنت تؤكد اعتماد هذا الطلب. هل تريد المتابعة؟
+              ⚠ {t("بتوقيعك أنت تؤكد اعتماد هذا الطلب. هل تريد المتابعة؟", "By signing you confirm approval of this PR. Do you want to proceed?")}
             </div>
           )}
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose}>إلغاء</Button>
+          <Button variant="outline" onClick={onClose}>{t("إلغاء", "Cancel")}</Button>
           <Button
             onClick={handleSign}
             className={confirming ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"}
           >
             <Pen className="h-4 w-4 ml-1" />
-            {confirming ? "تأكيد التوقيع النهائي" : "وقّع على الطلب"}
+            {confirming ? t("تأكيد التوقيع النهائي", "Confirm Final Signature") : t("وقّع على الطلب", "Sign PR")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -133,10 +135,11 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
   const myPendingSlot = signatures.find(s => s.userId === currentUserId && !s.signedAt);
   const canSendForSigning = pr.issuanceStatus === 'draft' && (role === 'Programs' || role === 'Admin');
 
+  const t2 = useT();
   const statusBadge = {
-    draft: { label: "مسودة", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-    pending_signatures: { label: "قيد التوقيع", cls: "bg-amber-100 text-amber-700 border-amber-200" },
-    submitted: { label: "مرفوع", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
+    draft: { label: t2("مسودة", "Draft"), cls: "bg-slate-100 text-slate-600 border-slate-200" },
+    pending_signatures: { label: t2("قيد التوقيع", "Pending Signatures"), cls: "bg-amber-100 text-amber-700 border-amber-200" },
+    submitted: { label: t2("مرفوع", "Submitted"), cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   };
   const badge = statusBadge[pr.issuanceStatus ?? 'draft'];
 
@@ -174,9 +177,9 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
       {signatures.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold text-slate-500">سلسلة التوقيع</span>
+            <span className="text-xs font-semibold text-slate-500">{t2("سلسلة التوقيع", "Signature Chain")}</span>
             {pr.issuanceStatus === 'pending_signatures' && (
-              <span className="text-xs text-amber-600 font-medium">{signed} / {total} وقّعوا</span>
+              <span className="text-xs text-amber-600 font-medium">{signed} / {total} {t2("وقّعوا", "signed")}</span>
             )}
           </div>
           <SignatureChainBar signatures={signatures} />
@@ -187,7 +190,7 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
       {pr.issuanceStatus === 'draft' && !pr.procurementMethod && (
         <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          يجب تحديد عتبة الشراء قبل الإرسال للتوقيع
+          {t2("يجب تحديد عتبة الشراء قبل الإرسال للتوقيع", "Procurement method must be set before sending for signatures")}
         </div>
       )}
 
@@ -195,7 +198,7 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
       <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
         <Button variant="ghost" size="sm" onClick={onView} className="text-slate-600 hover:text-blue-700 text-xs gap-1.5">
           <FileText className="h-3.5 w-3.5" />
-          عرض التفاصيل
+          {t2("عرض التفاصيل", "View Details")}
         </Button>
 
         {canSendForSigning && (
@@ -206,7 +209,7 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
             className="bg-blue-600 hover:bg-blue-700 text-xs gap-1.5"
           >
             <Send className="h-3.5 w-3.5" />
-            إرسال للتوقيع
+            {t2("إرسال للتوقيع", "Send for Signatures")}
           </Button>
         )}
 
@@ -217,14 +220,14 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
             className="bg-emerald-600 hover:bg-emerald-700 text-xs gap-1.5 animate-pulse"
           >
             <Pen className="h-3.5 w-3.5" />
-            وقّع الآن
+            {t2("وقّع الآن", "Sign Now")}
           </Button>
         )}
 
         {pr.issuanceStatus === 'draft' && (role === 'Programs' || role === 'Admin') && onDelete && (
           <Button variant="ghost" size="sm" onClick={onDelete} className="text-red-400 hover:text-red-600 text-xs gap-1 mr-auto">
             <X className="h-3.5 w-3.5" />
-            حذف المسودة
+            {t2("حذف المسودة", "Delete Draft")}
           </Button>
         )}
 
@@ -233,10 +236,10 @@ function PRCard({ pr, onView, onSendForSigning, onSign, onDelete, onRemind, curr
             variant="ghost" size="sm"
             onClick={onRemind}
             className="text-blue-500 hover:text-blue-700 text-xs gap-1.5 mr-auto border border-blue-200 hover:bg-blue-50"
-            title="إرسال تذكير بالإيميل لكل من لم يوقّع بعد"
+            title={t2("إرسال تذكير بالإيميل لكل من لم يوقّع بعد", "Send email reminder to all who haven't signed yet")}
           >
             <Bell className="h-3.5 w-3.5" />
-            تذكير
+            {t2("تذكير", "Remind")}
           </Button>
         )}
       </div>
@@ -257,6 +260,8 @@ function EmptyState({ icon: Icon, title, sub }: { icon: React.ElementType; title
 type Tab = 'drafts' | 'signing' | 'submitted';
 
 export function IssuanceView() {
+  const t = useT();
+  const { isEn } = useLang();
   const { state, addPR, updatePR, addChangelog, addPRHistory } = useStore();
   const { user } = useAuth();
 
@@ -484,9 +489,9 @@ export function IssuanceView() {
   };
 
   const tabs: { key: Tab; label: string; count?: number; dot?: boolean }[] = [
-    { key: 'drafts',    label: 'المسودات',       count: draftPRs.length },
-    { key: 'signing',   label: 'قيد التوقيع',   count: signingPRs.length, dot: myPendingCount > 0 },
-    { key: 'submitted', label: 'المرفوعة',        count: submittedPRs.length },
+    { key: 'drafts',    label: t('المسودات', 'Drafts'),             count: draftPRs.length },
+    { key: 'signing',   label: t('قيد التوقيع', 'Pending Signatures'), count: signingPRs.length, dot: myPendingCount > 0 },
+    { key: 'submitted', label: t('المرفوعة', 'Submitted'),            count: submittedPRs.length },
   ];
 
   const canCreate = role === 'Programs' || role === 'Admin';
@@ -496,13 +501,13 @@ export function IssuanceView() {
       {/* Page header */}
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">اصدار طلب شراء</h2>
-          <p className="text-xs text-slate-400 mt-0.5">انشئ طلبك، أرسله للتوقيع، ثم يُرفع تلقائياً لسجل البرامج</p>
+          <h2 className="text-xl font-bold text-slate-800">{t("اصدار طلب شراء", "Purchase Request Issuance")}</h2>
+          <p className="text-xs text-slate-400 mt-0.5">{t("انشئ طلبك، أرسله للتوقيع، ثم يُرفع تلقائياً لسجل البرامج", "Create your PR, send for signatures, then it's automatically submitted to the programs registry")}</p>
         </div>
         {canCreate && (
           <Button onClick={() => setIsPRFormOpen(true)} className="bg-blue-600 hover:bg-blue-700 gap-2">
             <FilePlus className="h-4 w-4" />
-            طلب شراء جديد
+            {t("طلب شراء جديد", "New Purchase Request")}
           </Button>
         )}
       </div>
@@ -538,8 +543,8 @@ export function IssuanceView() {
           {draftPRs.length === 0 ? (
             <EmptyState
               icon={FileText}
-              title="لا توجد مسودات"
-              sub={canCreate ? "انقر على «طلب شراء جديد» لإنشاء طلب" : ""}
+              title={t("لا توجد مسودات", "No Drafts")}
+              sub={canCreate ? t("انقر على «طلب شراء جديد» لإنشاء طلب", "Click «New Purchase Request» to create one") : ""}
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -563,15 +568,15 @@ export function IssuanceView() {
       {activeTab === 'signing' && (
         <div>
           {signingPRs.length === 0 ? (
-            <EmptyState icon={Clock} title="لا توجد طلبات قيد التوقيع" />
+            <EmptyState icon={Clock} title={t("لا توجد طلبات قيد التوقيع", "No PRs pending signatures")} />
           ) : (
             <div className="space-y-4">
               {myPendingCount > 0 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
                   <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold text-amber-800 text-sm">لديك {myPendingCount} طلب ينتظر توقيعك</p>
-                    <p className="text-xs text-amber-600 mt-0.5">ابحث عن الطلبات التي تحمل زر «وقّع الآن» باللون الأخضر</p>
+                    <p className="font-bold text-amber-800 text-sm">{t(`لديك ${myPendingCount} طلب ينتظر توقيعك`, `You have ${myPendingCount} PR${myPendingCount !== 1 ? 's' : ''} awaiting your signature`)}</p>
+                    <p className="text-xs text-amber-600 mt-0.5">{t("ابحث عن الطلبات التي تحمل زر «وقّع الآن» باللون الأخضر", "Look for PRs with the green «Sign Now» button")}</p>
                   </div>
                 </div>
               )}
@@ -597,7 +602,7 @@ export function IssuanceView() {
       {activeTab === 'submitted' && (
         <div>
           {submittedPRs.length === 0 ? (
-            <EmptyState icon={Archive} title="لا توجد طلبات مرفوعة بعد" sub="بعد اكتمال التواقيع تظهر الطلبات هنا وفي سجل البرامج" />
+            <EmptyState icon={Archive} title={t("لا توجد طلبات مرفوعة بعد", "No submitted PRs yet")} sub={t("بعد اكتمال التواقيع تظهر الطلبات هنا وفي سجل البرامج", "Once all signatures are complete, PRs appear here and in the programs registry")} />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {submittedPRs.map(pr => (

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { formatDate } from "@/utils/formatDate";
 import { useStore, useAuth } from "@/data/store";
 import { loadStageRules, isCashBlocked, DONORS } from "@/data/initialData";
@@ -34,6 +35,8 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export function SummaryView() {
+  const t = useT();
+  const { isEn } = useLang();
   const { state } = useStore();
   const { user } = useAuth();
   const { prs, budgetLines } = state;
@@ -210,14 +213,14 @@ export function SummaryView() {
   ];
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       {/* ── Page header ── */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">ملخص شامل</h2>
+          <h2 className="text-2xl font-bold text-slate-800">{t("ملخص شامل", "Comprehensive Summary")}</h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            {new Date().toLocaleDateString("ar-SY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-            {" · "}عرض للقراءة فقط — جميع الأدوار
+            {new Date().toLocaleDateString(isEn ? "en-GB" : "ar-SY", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+            {" · "}{t("عرض للقراءة فقط — جميع الأدوار", "Read-only view — all roles")}
           </p>
         </div>
       </div>
@@ -227,7 +230,7 @@ export function SummaryView() {
         <div className="bg-red-100 border-2 border-red-500 rounded-xl p-4 flex gap-3 items-start">
           <Banknote className="h-5 w-5 text-red-600 shrink-0 mt-0.5 animate-pulse" />
           <div className="flex-1">
-            <p className="font-bold text-red-800 text-sm">{cashBlocked.length} طلب متوقف — يحتاج توفر كاش قبل التنفيذ</p>
+            <p className="font-bold text-red-800 text-sm">{cashBlocked.length} {t("طلب متوقف — يحتاج توفر كاش قبل التنفيذ", "PRs blocked — need cash before execution")}</p>
             <div className="flex flex-wrap gap-2 mt-2">
               {cashBlocked.map(p => (
                 <span key={p.id} className="text-xs bg-white border border-red-200 rounded-full px-2.5 py-1 font-mono text-red-700 font-bold">
@@ -248,13 +251,11 @@ export function SummaryView() {
                 <Icon className={`h-4 w-4 ${color}`} />
               </div>
               <div className="mb-1">
-                <p className="text-xs text-slate-500 leading-tight">{label}</p>
-                <p className="text-[9px] text-slate-400 leading-tight">{labelEn}</p>
+                <p className="text-xs text-slate-500 leading-tight">{isEn ? labelEn : label}</p>
               </div>
               <p className={`text-xl font-bold font-mono ${color}`}>{value}</p>
               <div className="mt-0.5 leading-tight">
-                <p className="text-xs text-slate-400">{sub}</p>
-                <p className="text-[9px] text-slate-300">{subEn}</p>
+                <p className="text-xs text-slate-400">{isEn ? subEn : sub}</p>
               </div>
             </CardContent>
           </Card>
@@ -264,7 +265,7 @@ export function SummaryView() {
       {/* ── Donor budget bars ── */}
       {donorData.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">توزيع الميزانية حسب المانح</h3>
+          <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">{t("توزيع الميزانية حسب المانح", "Budget Distribution by Donor")}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {donorData.map(d => (
               <div key={d.name} className="space-y-1.5">
@@ -283,16 +284,16 @@ export function SummaryView() {
                   <div className={`flex-1 ${healthBar(d.usedPct)}/20`} style={{ background: "#f0fdf4" }} />
                 </div>
                 <div className="flex justify-between text-xs text-slate-400 font-mono">
-                  <span>متاح: <span className={`font-bold ${d.available < 0 ? "text-red-600" : "text-emerald-700"}`}>${d.available.toLocaleString()}</span></span>
+                  <span>{t("متاح:", "Avail:")} <span className={`font-bold ${d.available < 0 ? "text-red-600" : "text-emerald-700"}`}>${d.available.toLocaleString()}</span></span>
                   <span>${d.total.toLocaleString()}</span>
                 </div>
               </div>
             ))}
           </div>
           <div className="flex gap-5 mt-3 text-xs text-slate-500 border-t border-slate-100 pt-3">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block" />مصروف</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block" />التزامات</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-200 inline-block" />متاح</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block" />{t("مصروف", "Spent")}</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block" />{t("التزامات", "Committed")}</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-200 inline-block" />{t("متاح", "Available")}</span>
           </div>
         </div>
       )}
@@ -301,14 +302,14 @@ export function SummaryView() {
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         {/* Table header bar */}
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 bg-slate-50">
-          <h3 className="font-bold text-slate-700 text-sm">جميع طلبات الشراء</h3>
+          <h3 className="font-bold text-slate-700 text-sm">{t("جميع طلبات الشراء", "All Purchase Requests")}</h3>
           <div className="flex items-center gap-2">
             <div className="relative">
               <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
               <Input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                placeholder="بحث..."
+                placeholder={t("بحث...", "Search...")}
                 className="h-8 pr-8 text-sm w-52"
               />
               {search && (
@@ -317,7 +318,7 @@ export function SummaryView() {
                 </button>
               )}
             </div>
-            <span className="text-xs text-slate-400 font-mono whitespace-nowrap">{filteredPRs.length} طلب</span>
+            <span className="text-xs text-slate-400 font-mono whitespace-nowrap">{filteredPRs.length} {t("طلب", "PRs")}</span>
           </div>
         </div>
 
@@ -350,7 +351,7 @@ export function SummaryView() {
                   ["ملاحظات", "Notes"],
                 ].map(([ar, en]) => (
                   <th key={ar} className="px-3 py-2.5 text-right font-semibold whitespace-nowrap border-l border-slate-700 last:border-l-0">
-                    <div>{ar}<span className="block text-[9px] font-normal opacity-50 tracking-normal">{en}</span></div>
+                    <div>{isEn ? en : ar}</div>
                   </th>
                 ))}
               </tr>
@@ -359,7 +360,7 @@ export function SummaryView() {
               {filteredPRs.length === 0 ? (
                 <tr>
                   <td colSpan={21} className="text-center py-16 text-slate-400 text-sm">
-                    لا توجد طلبات تطابق البحث
+                    {t("لا توجد طلبات تطابق البحث", "No PRs match your search")}
                   </td>
                 </tr>
               ) : (
@@ -380,9 +381,9 @@ export function SummaryView() {
                       {/* رقم الطلب */}
                       <td className="px-3 py-2 font-mono font-bold text-slate-700 whitespace-nowrap border-l border-slate-100">
                         <div className="flex items-center gap-1">
-                          {overrun && !done && <TrendingUp className="h-3 w-3 text-red-500 shrink-0" title="تجاوز الميزانية" />}
-                          {late && <Clock className="h-3 w-3 text-orange-500 shrink-0" title="متأخر" />}
-                          {done && <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" title="مكتمل" />}
+                          {overrun && !done && <TrendingUp className="h-3 w-3 text-red-500 shrink-0" title={t("تجاوز الميزانية", "Budget Overrun")} />}
+                          {late && <Clock className="h-3 w-3 text-orange-500 shrink-0" title={t("متأخر", "Overdue")} />}
+                          {done && <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" title={t("مكتمل", "Complete")} />}
                           <span className="text-xs">{pr.id}</span>
                         </div>
                       </td>
@@ -466,11 +467,11 @@ export function SummaryView() {
         {/* Table footer */}
         <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 bg-slate-50 text-xs text-slate-500">
           <div className="flex gap-5">
-            <span className="flex items-center gap-1.5"><TrendingUp className="h-3 w-3 text-red-500" />تجاوز الميزانية</span>
-            <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-orange-500" />متأخر عن موعد التسليم</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3 w-3 text-emerald-500" />مكتمل</span>
+            <span className="flex items-center gap-1.5"><TrendingUp className="h-3 w-3 text-red-500" />{t("تجاوز الميزانية", "Budget Overrun")}</span>
+            <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-orange-500" />{t("متأخر عن موعد التسليم", "Overdue")}</span>
+            <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3 w-3 text-emerald-500" />{t("مكتمل", "Complete")}</span>
           </div>
-          <span className="font-mono font-bold text-slate-600">{filteredPRs.length} من {prs.length} طلب</span>
+          <span className="font-mono font-bold text-slate-600">{filteredPRs.length} {t("من", "of")} {prs.length} {t("طلب", "PRs")}</span>
         </div>
       </div>
     </div>

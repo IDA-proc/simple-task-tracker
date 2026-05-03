@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { useAuth, useStore } from "@/data/store";
 import { ROLE_COLORS, ROLE_ARABIC } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
+  const t = useT();
+  const { isEn } = useLang();
   const { login }  = useAuth();
   const { state }  = useStore();
   const [username, setUsername] = useState("");
@@ -22,29 +25,32 @@ export default function Login() {
       u => u.username === username.trim() && u.password === password && u.active
     );
     if (!found) {
-      setError("اسم المستخدم أو كلمة المرور غير صحيحة");
+      setError(t("اسم المستخدم أو كلمة المرور غير صحيحة", "Incorrect username or password"));
       return;
     }
     login(found);
   };
 
+  void isEn;
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-900 to-blue-900 p-4" dir="rtl">
+    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-900 to-blue-900 p-4">
       <div className="w-full max-w-md space-y-4">
         <Card className="shadow-2xl border-slate-200">
           <CardHeader className="text-center pb-6 pt-10">
             <CardTitle className="text-3xl font-bold tracking-tight text-slate-900">SYR Tracker</CardTitle>
-            <CardDescription className="text-base text-slate-500 mt-1">نظام إدارة المشتريات الإنسانية</CardDescription>
+            <CardDescription className="text-base text-slate-500 mt-1">
+              {t("نظام إدارة المشتريات الإنسانية", "Humanitarian Procurement Management System")}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="username" className="text-right block text-base font-medium">اسم المستخدم</Label>
+                <Label htmlFor="username" className="text-right block text-base font-medium">{t("اسم المستخدم", "Username")}</Label>
                 <Input
                   id="username"
                   value={username}
                   onChange={e => { setUsername(e.target.value); setError(""); }}
-                  placeholder="أدخل اسم المستخدم"
+                  placeholder={t("أدخل اسم المستخدم", "Enter username")}
                   className="text-right h-12 text-base"
                   dir="ltr"
                   autoComplete="username"
@@ -53,14 +59,14 @@ export default function Login() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password" className="text-right block text-base font-medium">كلمة المرور</Label>
+                <Label htmlFor="password" className="text-right block text-base font-medium">{t("كلمة المرور", "Password")}</Label>
                 <div className="relative">
                   <Input
                     id="password"
                     type={showPass ? "text" : "password"}
                     value={password}
                     onChange={e => { setPassword(e.target.value); setError(""); }}
-                    placeholder="أدخل كلمة المرور"
+                    placeholder={t("أدخل كلمة المرور", "Enter password")}
                     className="text-right h-12 text-base pl-10"
                     dir="ltr"
                     autoComplete="current-password"
@@ -89,7 +95,7 @@ export default function Login() {
                 className="w-full h-12 text-base font-semibold bg-slate-900 hover:bg-slate-800 mt-2"
                 disabled={!username || !password}
               >
-                دخول
+                {t("دخول", "Sign In")}
               </Button>
             </form>
 
