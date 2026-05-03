@@ -90,6 +90,19 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
     isCashBlocked(p)
   ).length;
 
+  // Pending-signature count for the current user
+  const pendingMySignatures = state.prs.filter(p =>
+    p.issuanceStatus === 'pending_signatures' &&
+    (p.signatures ?? []).some(s => s.userId === user.id && !s.signedAt)
+  ).length;
+
+  // Total draft PRs created by me (Programs/Admin)
+  const myDraftCount = (user.role === 'Programs' || user.role === 'Admin')
+    ? state.prs.filter(p => p.issuanceStatus === 'draft' && p.createdBy === user.id).length
+    : 0;
+
+  const issuanceBadge = pendingMySignatures + myDraftCount;
+
   const rawTabs = ROLE_TABS[user.role] || ROLE_TABS["Programs"];
 
   // Filter by permissions
@@ -120,6 +133,18 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
               <div className="flex items-center gap-1.5 bg-red-600/20 border border-red-500/30 rounded-full px-3 py-1">
                 <AlertTriangle className="h-3.5 w-3.5 text-red-400 animate-pulse" />
                 <span className="text-xs text-red-300 font-medium">{cashBlockedCount} محتاج كاش</span>
+              </div>
+            )}
+            {/* Pending signature alert */}
+            {pendingMySignatures > 0 && (
+              <div className="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/30 rounded-full px-3 py-1 cursor-pointer"
+                onClick={() => onTabChange("issuance")}
+                title="انقر للانتقال إلى الطلبات المعلقة"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="text-xs text-amber-300 font-medium">
+                  {pendingMySignatures === 1 ? "طلب يحتاج توقيعك" : `${pendingMySignatures} طلبات تحتاج توقيعك`}
+                </span>
               </div>
             )}
             <button
@@ -164,6 +189,18 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
                 {/* Cash alert dot on dashboard tab */}
                 {tab.key === "dashboard" && cashBlockedCount > 0 && (user.role === "Admin" || user.role === "Management") && (
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                )}
+                {/* Issuance badge — pending signatures */}
+                {tab.key === "issuance" && pendingMySignatures > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none animate-pulse">
+                    {pendingMySignatures}
+                  </span>
+                )}
+                {/* Issuance badge — my drafts (softer) */}
+                {tab.key === "issuance" && pendingMySignatures === 0 && myDraftCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-slate-400 text-white text-[10px] font-bold leading-none">
+                    {myDraftCount}
+                  </span>
                 )}
                 {activeTab === tab.key && (
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-700 rounded-t-md" />
