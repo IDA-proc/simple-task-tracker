@@ -349,9 +349,23 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
           </div>
           {/* Date range row */}
           <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 shrink-0 self-center">
-              <Calendar className="h-3.5 w-3.5" />
-              نطاق التاريخ
+            <div className="flex flex-col gap-1.5 shrink-0 self-center">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <Calendar className="h-3.5 w-3.5" />
+                نطاق التاريخ
+              </div>
+              <div className="flex gap-1">
+                {([
+                  { label: "هذا الشهر", fn: () => { const n = new Date(); const y = n.getFullYear(); const m = String(n.getMonth()+1).padStart(2,"0"); setFilterDateFrom(`${y}-${m}-01`); setFilterDateTo(`${y}-${m}-${String(new Date(y,n.getMonth()+1,0).getDate()).padStart(2,"0")}`); } },
+                  { label: "الشهر الماضي", fn: () => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth()-1, 1); const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,"0"); setFilterDateFrom(`${y}-${m}-01`); setFilterDateTo(`${y}-${m}-${String(new Date(y,d.getMonth()+1,0).getDate()).padStart(2,"0")}`); } },
+                  { label: "هذا الربع", fn: () => { const n = new Date(); const q = Math.floor(n.getMonth()/3); const y = n.getFullYear(); const ms = q*3; const me = ms+2; const lastDay = new Date(y,me+1,0).getDate(); setFilterDateFrom(`${y}-${String(ms+1).padStart(2,"0")}-01`); setFilterDateTo(`${y}-${String(me+1).padStart(2,"0")}-${String(lastDay).padStart(2,"0")}`); } },
+                ] as {label:string; fn:()=>void}[]).map(({label,fn}) => (
+                  <button key={label} onClick={fn}
+                    className="text-xs px-2 py-0.5 rounded-full border border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors">
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="space-y-1">
               <label className="text-xs text-slate-400">من</label>
