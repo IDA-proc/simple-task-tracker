@@ -1,7 +1,7 @@
 import { useStore, useAuth } from "@/data/store";
 import { isCashBlocked, loadStageRules } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, Banknote, MapPin, TrendingUp } from "lucide-react";
+import { FileText, AlertCircle, DollarSign, Wallet, AlertTriangle, Clock, Banknote, MapPin, TrendingUp, Pen } from "lucide-react";
 
 function daysBetween(a: Date, b: Date) {
   return Math.floor((b.getTime() - a.getTime()) / 86400000);
@@ -66,6 +66,28 @@ export default function Dashboard() {
     return { area, total: areaPRs.length, active, done, cost, overdue };
   }).sort((a, b) => b.cost - a.cost);
   const maxAreaCost = Math.max(...areaStats.map(a => a.cost), 1);
+
+  // ── Signature pending analytics ──────────────────────────────────────
+  const sigPendingPRs = prs.filter(p => p.issuanceStatus === 'pending_signatures');
+  const allUnsignedSlots = sigPendingPRs.flatMap(p =>
+    (p.signatures ?? []).filter(s => !s.signedAt).map(s => ({ ...s, prId: p.id, prDesc: p.desc }))
+  );
+  const sigByRole = Array.from(
+    allUnsignedSlots.reduce((map, s) => {
+      const roleKey = s.role || "غير محدد";
+      map.set(roleKey, (map.get(roleKey) ?? 0) + 1);
+      return map;
+    }, new Map<string, number>())
+  ).sort((a, b) => b[1] - a[1]);
+
+  const ROLE_AR_DASH: Record<string, string> = {
+    Management: "الإدارة", Programs: "البرامج", Procurement: "المشتريات",
+    Logistics: "اللوجستيك", Finance: "المالية", Admin: "مدير",
+  };
+  const ROLE_COLORS_DASH: Record<string, string> = {
+    Management: "bg-rose-500", Programs: "bg-blue-500", Procurement: "bg-orange-500",
+    Logistics: "bg-emerald-500", Finance: "bg-purple-500", Admin: "bg-slate-500",
+  };
 
   // ── Smart insights ────────────────────────────────────────────────────
   const insights: { text: string; level: "info"|"warn"|"danger" }[] = [];
@@ -319,6 +341,72 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Signature Bottleneck Widget ─────────────────────────────────── */}
+      {sigPendingPRs.length > 0 && (
+        <Card className="shadow-sm border-indigo-200 bg-indigo-50/20">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold flex items-center gap-2 text-indigo-800">
+              <Pen className="h-4 w-4" />
+              طلبات إصدار بانتظار التوقيع
+              <span className="mr-auto bg-indigo-600 text-white text-xs px-2 py-0.5 rounded-full">{sigPendingPRs.length}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Breakdown by role */}
+            {sigByRole.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-500">التوقيعات المعلّقة حسب الدور</p>
+                <div className="flex flex-wrap gap-2">
+                  {sigByRole.map(([roleKey, count]) => (
+                    <span
+                      key={roleKey}
+                      className={`inline-flex items-center gap-1.5 text-xs text-white px-3 py-1 rounded-full font-medium ${ROLE_COLORS_DASH[roleKey] ?? "bg-slate-500"}`}
+                    >
+                      {ROLE_AR_DASH[roleKey] ?? roleKey}
+                      <span className="bg-white/30 rounded-full w-5 h-5 flex items-center justify-center font-bold text-xs">{count}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* PR list */}
+            <div className="space-y-2 max-h-52 overflow-y-auto">
+              {sigPendingPRs.map(pr => {
+                const unsigned = (pr.signatures ?? []).filter(s => !s.signedAt).sort((a, b) => a.order - b.order);
+                const signed   = (pr.signatures ?? []).filter(s => s.signedAt).length;
+                const total    = (pr.signatures ?? []).length;
+                return (
+                  <div key={pr.id} className="bg-white rounded-lg border border-indigo-100 px-3 py-2.5 shadow-sm">
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                      <div className="flex-1 min-w-0">
+                        <span className="font-mono text-xs font-bold text-slate-600">{pr.id}</span>
+                        <p className="text-xs text-slate-600 truncate mt-0.5" title={pr.desc}>{pr.desc}</p>
+                      </div>
+                      <span className="shrink-0 text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">
+                        {signed}/{total} وقّع
+                      </span>
+                    </div>
+                    {/* unsigned signatories row */}
+                    <div className="flex flex-wrap gap-1">
+                      {unsigned.map(s => (
+                        <span
+                          key={s.userId}
+                          className={`text-[10px] text-white px-2 py-0.5 rounded-full flex items-center gap-1 ${ROLE_COLORS_DASH[s.role] ?? "bg-slate-400"}`}
+                        >
+                          <Clock className="h-2.5 w-2.5 shrink-0" />
+                          {s.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Smart Insights */}
