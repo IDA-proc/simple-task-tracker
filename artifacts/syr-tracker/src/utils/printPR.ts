@@ -1,4 +1,4 @@
-import { PR, PRHistoryEntry, Supplier, StageRule, ProcurementThreshold, Signatory } from "@/data/initialData";
+import { PR, PRHistoryEntry, PRSignature, Supplier, StageRule, ProcurementThreshold, Signatory } from "@/data/initialData";
 
 function row(label: string, value?: string | number) {
   if (!value && value !== 0) return "";
@@ -95,6 +95,76 @@ function auditTrailBlock(history: PRHistoryEntry[]) {
       </thead>
       <tbody>${rows}</tbody>
     </table>
+  </div>`;
+}
+
+function liveSignaturesBlock(signatures: PRSignature[], status?: string, submittedAt?: string) {
+  if (!signatures || signatures.length === 0) return "";
+  const sorted = [...signatures].sort((a, b) => a.order - b.order);
+  const signedCount = sorted.filter(s => s.signedAt).length;
+  const allSigned = signedCount === sorted.length;
+
+  const statusLabel = allSigned
+    ? `<span class="lsig-status-done">✓ مكتمل — جميع التوقيعات مستلمة</span>`
+    : status === 'pending_signatures'
+      ? `<span class="lsig-status-pending">⏳ بانتظار ${sorted.length - signedCount} توقيع من أصل ${sorted.length}</span>`
+      : `<span class="lsig-status-draft">📝 مسودة</span>`;
+
+  const submittedStr = submittedAt
+    ? new Date(submittedAt).toLocaleDateString("ar-SY", { year: "numeric", month: "long", day: "numeric" })
+    : null;
+
+  const boxes = sorted.map((s, idx) => {
+    const roleAr   = ROLE_AR[s.role]   ?? s.role;
+    const roleCol  = ROLE_COLOR[s.role] ?? "#475569";
+    const roleBg   = ROLE_BG[s.role]   ?? "#f8fafc";
+    const signed   = !!s.signedAt;
+
+    let signedAtStr = "";
+    if (s.signedAt) {
+      const d = new Date(s.signedAt);
+      signedAtStr = d.toLocaleDateString("ar-SY", { year: "numeric", month: "short", day: "numeric" }) +
+                    " · " + d.toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    return `
+      <div class="lsig-box ${signed ? "lsig-box-signed" : "lsig-box-pending"}">
+        <div class="lsig-order">${idx + 1}</div>
+        <div class="lsig-dept" style="color:${roleCol};background:${roleBg}">${roleAr}</div>
+        <div class="lsig-name">${s.name}</div>
+        <div class="lsig-dept-label">${s.department}</div>
+        ${signed ? `
+          <div class="lsig-signed-badge">✓ وقّع</div>
+          <div class="lsig-signed-date">${signedAtStr}</div>
+          ${s.comment ? `<div class="lsig-comment">"${s.comment}"</div>` : ""}
+          <div class="lsig-stamp">اعتُمد</div>
+        ` : `
+          <div class="lsig-pending-area">
+            <div class="lsig-sig-line"></div>
+            <div class="lsig-sig-caption">التوقيع</div>
+            <div class="lsig-sig-line lsig-sig-line-short"></div>
+            <div class="lsig-sig-caption">التاريخ</div>
+          </div>
+          <div class="lsig-pending-badge">⏳ لم يوقّع بعد</div>
+        `}
+      </div>`;
+  }).join("");
+
+  return `
+  <div class="lsig-section">
+    <div class="lsig-header">
+      <span class="lsig-icon">✍</span>
+      <span>سلسلة التوقيع والاعتماد — الحالة الفعلية</span>
+      <span class="lsig-header-badge">${signedCount}/${sorted.length} وقّع</span>
+    </div>
+    <div class="lsig-status-row">
+      ${statusLabel}
+      ${submittedStr ? `<span class="lsig-submitted">تاريخ الاعتماد: ${submittedStr}</span>` : ""}
+    </div>
+    <div class="lsig-boxes-row">
+      ${boxes}
+    </div>
+    <p class="lsig-note">يُعتمد هذا الطلب رسمياً بعد اكتمال توقيعات جميع الأطراف المذكورة أعلاه وفق سياسات المنظمة</p>
   </div>`;
 }
 
@@ -389,6 +459,176 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], 
       border-top: 1px solid #e2e8f0;
     }
 
+    /* ── Live Signature Status ── */
+    .lsig-section {
+      margin-top: 24px;
+      border: 2px solid #1d4ed8;
+      border-radius: 8px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+    .lsig-header {
+      background: #1d4ed8;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lsig-icon { font-size: 14px; }
+    .lsig-header-badge {
+      margin-right: auto;
+      background: rgba(255,255,255,0.2);
+      border-radius: 10px;
+      padding: 2px 10px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .lsig-status-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 14px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .lsig-status-done    { color: #065f46; background: #d1fae5; padding: 2px 10px; border-radius: 10px; }
+    .lsig-status-pending { color: #92400e; background: #fef3c7; padding: 2px 10px; border-radius: 10px; }
+    .lsig-status-draft   { color: #475569; background: #f1f5f9; padding: 2px 10px; border-radius: 10px; }
+    .lsig-submitted { color: #1d4ed8; font-size: 9px; margin-right: auto; }
+    .lsig-boxes-row {
+      display: flex;
+      gap: 0;
+    }
+    .lsig-box {
+      flex: 1;
+      padding: 12px 10px 10px;
+      border-left: 1px solid #e2e8f0;
+      text-align: center;
+      position: relative;
+    }
+    .lsig-box:last-child { border-left: none; }
+    .lsig-box-signed  { background: #f0fdf4; }
+    .lsig-box-pending { background: #fafafa; }
+    .lsig-order {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1d4ed8;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lsig-box-signed .lsig-order { background: #059669; }
+    .lsig-dept {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-bottom: 5px;
+      border: 1px solid currentColor;
+    }
+    .lsig-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .lsig-dept-label {
+      font-size: 8.5px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .lsig-signed-badge {
+      display: inline-block;
+      background: #d1fae5;
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+      border-radius: 10px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 10px;
+      margin-bottom: 4px;
+    }
+    .lsig-signed-date {
+      font-size: 8px;
+      color: #64748b;
+      margin-bottom: 4px;
+      font-family: monospace;
+    }
+    .lsig-comment {
+      font-size: 8.5px;
+      color: #475569;
+      font-style: italic;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 3px 6px;
+      margin: 4px 0;
+      text-align: right;
+    }
+    .lsig-stamp {
+      display: inline-block;
+      border: 2px solid #059669;
+      color: #059669;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 10px;
+      margin-top: 6px;
+      transform: rotate(-5deg);
+      opacity: 0.85;
+      letter-spacing: 1px;
+    }
+    .lsig-pending-area {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      align-items: stretch;
+      margin-bottom: 6px;
+    }
+    .lsig-sig-line {
+      border-bottom: 1.5px solid #94a3b8;
+      height: 24px;
+      width: 100%;
+    }
+    .lsig-sig-line-short { height: 18px; }
+    .lsig-sig-caption {
+      font-size: 7.5px;
+      color: #cbd5e1;
+      text-align: center;
+      margin-bottom: 2px;
+    }
+    .lsig-pending-badge {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      font-size: 8.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+    }
+    .lsig-note {
+      font-size: 9px;
+      color: #94a3b8;
+      text-align: center;
+      padding: 6px 12px 8px;
+      border-top: 1px solid #bfdbfe;
+      background: #eff6ff;
+    }
+
     /* Footer */
     .footer {
       margin-top: 18px;
@@ -587,8 +827,11 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], 
   <!-- Audit Trail -->
   ${auditTrailBlock(history ?? pr.history ?? [])}
 
-  <!-- Signatory Chain -->
-  ${signatories.length > 0 ? signatoryBlock(signatories) : ""}
+  <!-- Live Signature Status (from issuance workflow) -->
+  ${liveSignaturesBlock(pr.signatures ?? [], pr.issuanceStatus, pr.submittedAt)}
+
+  <!-- Static Signatory Chain (from threshold config, shown only when no live sigs) -->
+  ${(!pr.signatures || pr.signatures.length === 0) && signatories.length > 0 ? signatoryBlock(signatories) : ""}
 
   <!-- Footer -->
   <div class="footer">
