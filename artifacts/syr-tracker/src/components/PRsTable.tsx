@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { PR, loadStageRules, loadDeptStaff } from "@/data/initialData";
+import { exportPRsData } from "@/utils/excelIO";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,28 +71,6 @@ function SortIcon({ col, sortCol, sortDir }: { col: SortCol; sortCol: SortCol | 
     : <ChevronDown className="h-3 w-3 text-blue-600 inline-block mr-1" />;
 }
 
-function exportToCSV(prs: PR[]) {
-  const headers = ["الرقم","التاريخ","المانح","البند","المنطقة","الموقع","الوصف","تكلفة تقديرية","تكلفة فعلية","المرحلة","المورد","مسؤول البرامج","مسؤول المشتريات","مسؤول اللوجستيك","مسؤول المالية","حالة المشتريات","الحالة المالية","تاريخ الدفع"];
-  const rows = prs.map(pr => [
-    pr.id, pr.date, pr.donor, pr.code, pr.area, pr.center, pr.desc,
-    pr.estCost, pr.costUSD ?? "",
-    pr.stage, pr.supplier ?? "",
-    pr.personPrograms ?? "", pr.personProcurement ?? "",
-    pr.personLogistics ?? "", pr.personFinance ?? "",
-    pr.procSt ?? "", pr.finSt ?? "", pr.payDate ?? "",
-  ]);
-  const bom = "\uFEFF";
-  const csv = [headers, ...rows]
-    .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-  const blob = new Blob([bom + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `SYR-Tracker-${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: PRsTableProps) {
   const [search, setSearch] = useState("");
@@ -270,12 +249,16 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
         <Button
           variant="outline"
           size="sm"
-          onClick={() => exportToCSV(filtered)}
+          onClick={() => {
+            const stageLabels: Record<number, string> = {};
+            stageRules.forEach(r => { stageLabels[r.stage] = r.label; });
+            exportPRsData(filtered, { budgetOverrun, stageLabels });
+          }}
           className="gap-1.5 shrink-0 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-          title="تصدير النتائج الحالية إلى Excel"
+          title="تصدير النتائج الحالية إلى Excel مع تنسيق كامل"
         >
           <Download className="h-3.5 w-3.5" />
-          تصدير
+          تصدير Excel
         </Button>
 
         <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500 flex-wrap">

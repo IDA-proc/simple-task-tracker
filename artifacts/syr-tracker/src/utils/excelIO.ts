@@ -1060,6 +1060,182 @@ export async function importPRs(
   return { added, skipped, errors, invalidBudgetLines };
 }
 
+// ── PURCHASE REQUESTS — STYLED EXCEL EXPORT ──────────────────────────────────
+
+export async function exportPRsData(
+  prs: PR[],
+  opts: {
+    budgetOverrun?: Record<string, { committed: number; available: number; overBy: number }>;
+    stageLabels?: Record<number, string>;
+    filename?: string;
+  } = {}
+): Promise<void> {
+  const wb       = syrWorkbook();
+  const today    = new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+  const dateSlug = new Date().toISOString().slice(0, 10);
+  const { budgetOverrun = {}, stageLabels = {}, filename } = opts;
+
+  // Stage fill colours (light tints matching the UI badges)
+  const STAGE_FILLS: Record<number, ExcelJS.Fill> = {
+    1: { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } },
+    2: { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFF6FF" } },
+    3: { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF2FF" } },
+    4: { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF7ED" } },
+    5: { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAF5FF" } },
+    6: { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } },
+  };
+  const OVERDUE_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+  const OVERRUN_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+  const maxStage = 6;
+
+  const isOverdue = (pr: PR) => {
+    if (pr.stage === maxStage || pr.actualDel) return false;
+    if (!pr.reqDelivery) return false;
+    return new Date(pr.reqDelivery) < new Date();
+  };
+  const rowFill = (pr: PR): ExcelJS.Fill => {
+    if (`${pr.donor}||${pr.code}` in budgetOverrun) return OVERRUN_FILL;
+    if (isOverdue(pr)) return OVERDUE_FILL;
+    return STAGE_FILLS[pr.stage] ?? STAGE_FILLS[1];
+  };
+
+  // ── Column definitions ──────────────────────────────────────────────────────
+  const cols = [
+    { header: "الرقم",                    width: 14 },
+    { header: "التاريخ",                  width: 14 },
+    { header: "المانح",                   width: 18 },
+    { header: "كود البند",                width: 14 },
+    { header: "المنطقة",                  width: 16 },
+    { header: "موقع التسليم",             width: 28 },
+    { header: "مقدم الطلب",              width: 20 },
+    { header: "الوصف",                   width: 42 },
+    { header: "تكلفة تقديرية ($)",       width: 20 },
+    { header: "تكلفة فعلية ($)",         width: 18 },
+    { header: "تسليم مطلوب",            width: 16 },
+    { header: "تسليم فعلي",             width: 16 },
+    { header: "المرحلة",                 width: 24 },
+    { header: "المورد",                  width: 26 },
+    { header: "مسؤول البرامج",          width: 20 },
+    { header: "مسؤول المشتريات",        width: 20 },
+    { header: "مسؤول اللوجستيك",       width: 20 },
+    { header: "مسؤول المالية",          width: 20 },
+    { header: "حالة المشتريات",         width: 28 },
+    { header: "الحالة المالية",          width: 28 },
+    { header: "تاريخ الدفع",            width: 16 },
+  ];
+  const n = cols.length;
+
+  // ── Main sheet ──────────────────────────────────────────────────────────────
+  const ws  = wb.addWorksheet("طلبات الشراء");
+  ws.views  = [{ rightToLeft: true }];
+  cols.forEach((c, i) => { ws.getColumn(i + 1).width = c.width; });
+
+  // Row 1 — title
+  ws.mergeCells(1, 1, 1, n);
+  const tc    = ws.getCell(1, 1);
+  tc.value     = `تقرير طلبات الشراء — ${today}`;
+  tc.font      = { bold: true, size: 13, color: { argb: "FF1E3A5F" }, name: "Calibri" };
+  tc.alignment = { horizontal: "center", vertical: "middle" };
+  tc.fill      = TH_TITLE_FILL;
+  ws.getRow(1).height = 30;
+
+  // Row 2 — summary stats
+  const total       = prs.length;
+  const done        = prs.filter(p => p.stage === maxStage).length;
+  const overdueN    = prs.filter(p => isOverdue(p)).length;
+  const overrunN    = prs.filter(p => `${p.donor}||${p.code}` in budgetOverrun).length;
+  ws.mergeCells(2, 1, 2, n);
+  const sc     = ws.getCell(2, 1);
+  sc.value     = `الإجمالي: ${total} طلب  |  مكتمل: ${done}  |  متأخر: ${overdueN}  |  تجاوز ميزانية: ${overrunN}`;
+  sc.font      = { size: 9, italic: true, color: { argb: "FF475569" }, name: "Calibri" };
+  sc.alignment = { horizontal: "center", vertical: "middle" };
+  sc.fill      = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+  ws.getRow(2).height = 18;
+
+  // Row 3 — header
+  const hr = ws.getRow(3);
+  cols.forEach((c, i) => { hr.getCell(i + 1).value = c.header; });
+  syrHeader(hr, n);
+  hr.commit();
+
+  // Rows 4+ — data
+  prs.forEach((pr, idx) => {
+    const stageLbl = stageLabels[pr.stage] || `المرحلة ${pr.stage}`;
+    const fill     = rowFill(pr);
+    const row      = ws.getRow(idx + 4);
+    const vals: (string | number)[] = [
+      pr.id,
+      pr.date,
+      pr.donor,
+      pr.code,
+      pr.area,
+      pr.center,
+      pr.requestor,
+      pr.desc,
+      pr.estCost,
+      pr.costUSD ?? "—",
+      pr.reqDelivery  || "—",
+      pr.actualDel    || "—",
+      stageLbl,
+      pr.supplier     || "—",
+      pr.personPrograms    || "—",
+      pr.personProcurement || "—",
+      pr.personLogistics   || "—",
+      pr.personFinance     || "—",
+      pr.procSt  || "—",
+      pr.finSt   || "—",
+      pr.payDate || "—",
+    ];
+    vals.forEach((v, ci) => { row.getCell(ci + 1).value = v; });
+    syrRow(row, idx, n, { numericCols: [9, 10], highlight: fill });
+    // Bold overrun / overdue indicators in stage column
+    if (`${pr.donor}||${pr.code}` in budgetOverrun) {
+      row.getCell(13).font = { bold: true, color: { argb: "FFB91C1C" }, size: 10, name: "Calibri" };
+    } else if (isOverdue(pr)) {
+      row.getCell(13).font = { bold: true, color: { argb: "FF92400E" }, size: 10, name: "Calibri" };
+    }
+    row.commit();
+  });
+
+  syrPrint(ws, { landscape: true, titleRow: 3 });
+  ws.pageSetup.printTitlesRow = "3:3";
+
+  // ── Legend sheet ────────────────────────────────────────────────────────────
+  const leg = wb.addWorksheet("دليل الألوان");
+  leg.views = [{ rightToLeft: true }];
+  [36, 18].forEach((w, i) => { leg.getColumn(i + 1).width = w; });
+
+  const lhRow = leg.getRow(1);
+  ["المرحلة / الحالة", "لون الصف"].forEach((h, i) => { lhRow.getCell(i + 1).value = h; });
+  syrHeader(lhRow, 2); lhRow.commit();
+
+  const legends: [string, string][] = [
+    ["✅ مكتمل ومدفوع (المرحلة 6)",    "FF86EFAC"],
+    ["📦 تم التسليم (المرحلة 5)",       "FFD8B4FE"],
+    ["🤝 متفق على التسليم (المرحلة 4)", "FFFED7AA"],
+    ["📋 إعداد أمر الشراء (المرحلة 3)", "FFC7D2FE"],
+    ["📥 استلام المشتريات (المرحلة 2)", "FFBFDBFE"],
+    ["🆕 إنشاء الطلب (المرحلة 1)",      "FFE2E8F0"],
+    ["⏰ متأخر عن موعد التسليم",         "FFFDE68A"],
+    ["🔴 تجاوز ميزانية البند",           "FFFCA5A5"],
+  ];
+  legends.forEach(([label, argb], idx) => {
+    const r = leg.getRow(idx + 2);
+    r.getCell(1).value     = label;
+    r.getCell(1).font      = { size: 10, name: "Calibri" };
+    r.getCell(1).alignment = { horizontal: "right", vertical: "middle" };
+    r.getCell(1).border    = TH_CELL_BORDER;
+    r.getCell(2).fill      = { type: "pattern", pattern: "solid", fgColor: { argb } };
+    r.getCell(2).border    = TH_CELL_BORDER;
+    r.height = 22;
+    r.commit();
+  });
+  syrPrint(leg, { titleRow: 1 });
+
+  const buffer = await wb.xlsx.writeBuffer();
+  downloadBuffer(buffer, filename ?? `SYR_PRs_${dateSlug}.xlsx`);
+}
+
 // ── MANAGEMENT BUDGET REPORT ──────────────────────────────────────────────────
 
 export async function exportManagementReport(
