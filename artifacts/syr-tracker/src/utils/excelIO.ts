@@ -20,6 +20,123 @@ function makeSheet(headers: string[], rows: (string | number)[][] = []): XLSX.Wo
   return ws;
 }
 
+/** Convert 0-based column index to Excel letter(s): 0→A, 25→Z, 26→AA */
+function colLetter(idx: number): string {
+  let s = "";
+  let n = idx + 1;
+  while (n > 0) {
+    s = String.fromCharCode(64 + (n % 26 || 26)) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** Turn a donor name into a valid Excel Named Range name (prefix SYR_) */
+function donorRangeName(donor: string): string {
+  return "SYR_" + donor.replace(/[^A-Za-z0-9]/g, "_");
+}
+
+/**
+ * Build a "قوائم" (Lists) helper sheet used as the data source for dropdowns.
+ *
+ * Layout:
+ *   Col A           : unique donor names        → named range SYR_Donors
+ *   Col B…B+N       : one column per donor's codes → named range SYR_<donor>
+ *   Col B+N+1       : unique active areas         → named range SYR_Areas
+ *   Col B+N+2       : all active center names     → named range SYR_Centers
+ */
+function makeListsSheet(
+  budgetLines: BudgetLine[],
+  locations: Location[]
+): { ws: XLSX.WorkSheet; names: { Name: string; Ref: string }[] } {
+  const SN = "قوائم";
+
+  const uniqueDonors = [...new Set(budgetLines.map(b => b.donor))];
+  const donorCodes: Record<string, string[]> = {};
+  for (const b of budgetLines) {
+    if (!donorCodes[b.donor]) donorCodes[b.donor] = [];
+    donorCodes[b.donor].push(b.code);
+  }
+
+  const uniqueAreas   = [...new Set(locations.filter(l => l.active).map(l => l.area))];
+  const activeCenters = locations.filter(l => l.active).map(l => l.name);
+
+  // Column indices (0-based)
+  const donorColIdx   = 0;                             // Col A
+  const codeColStart  = 1;                             // Col B, C, D… (one per donor)
+  const areasColIdx   = codeColStart + uniqueDonors.length;
+  const centersColIdx = areasColIdx + 1;
+
+  const maxRows = Math.max(
+    uniqueDonors.length,
+    ...uniqueDonors.map(d => donorCodes[d]?.length ?? 0),
+    uniqueAreas.length,
+    activeCenters.length,
+    1
+  );
+
+  const rows: string[][] = [];
+  for (let r = 0; r < maxRows; r++) {
+    const row: string[] = [];
+    row.push(uniqueDonors[r] ?? "");                       // Col A: donors
+    for (let d = 0; d < uniqueDonors.length; d++) {
+      row.push(donorCodes[uniqueDonors[d]]?.[r] ?? "");    // Col B+: codes
+    }
+    row.push(uniqueAreas[r]   ?? "");                      // areas col
+    row.push(activeCenters[r] ?? "");                      // centers col
+    rows.push(row);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Named ranges
+  const names: { Name: string; Ref: string }[] = [
+    {
+      Name: "SYR_Donors",
+      Ref: `'${SN}'!$${colLetter(donorColIdx)}$1:$${colLetter(donorColIdx)}$${uniqueDonors.length}`,
+    },
+    {
+      Name: "SYR_Areas",
+      Ref: `'${SN}'!$${colLetter(areasColIdx)}$1:$${colLetter(areasColIdx)}$${uniqueAreas.length}`,
+    },
+    {
+      Name: "SYR_Centers",
+      Ref: `'${SN}'!$${colLetter(centersColIdx)}$1:$${colLetter(centersColIdx)}$${activeCenters.length}`,
+    },
+  ];
+
+  // One named range per donor's code list (enables cascading)
+  uniqueDonors.forEach((donor, d) => {
+    const numCodes = donorCodes[donor]?.length ?? 0;
+    if (numCodes === 0) return;
+    const col = colLetter(codeColStart + d);
+    names.push({
+      Name: donorRangeName(donor),
+      Ref: `'${SN}'!$${col}$1:$${col}$${numCodes}`,
+    });
+  });
+
+  return { ws, names };
+}
+
+/** Add Excel data-validation dropdown rules to a worksheet */
+function addValidations(
+  ws: XLSX.WorkSheet,
+  rules: Array<{ sqref: string; formula1: string; errorTitle: string; error: string; errorStyle?: string }>
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (ws as any)["!dataValidations"] = rules.map(r => ({
+    sqref:            r.sqref,
+    type:             "list",
+    formula1:         r.formula1,
+    showDropDown:     false,       // false = show the dropdown arrow in Excel
+    showErrorMessage: true,
+    errorStyle:       r.errorStyle ?? "stop",
+    errorTitle:       r.errorTitle,
+    error:            r.error,
+  }));
+}
+
 function readFile(file: File): Promise<XLSX.WorkBook> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -224,8 +341,21 @@ export function exportBudgetTemplate(
 ) {
   const firstDonor = knownDonors[0]?.name || "DONOR-NAME";
   const ws = makeSheet(BUD_HEADERS, [
-    [firstDonor, "X.1.1", "وصف البند — انسخ اسم المانح بالضبط من ورقة المرجع", 50000, 0],
+    [firstDonor, "X.1.1", "وصف البند", 50000, 0],
   ]);
+
+  // Donor dropdown in column A (inline list — donors are few)
+  const donorList = knownDonors.map(d => d.name).join(",");
+  addValidations(ws, [
+    {
+      sqref: "A2:A1001",
+      formula1: `"${donorList}"`,
+      errorTitle: "مانح غير صحيح",
+      error: `الأسماء المتاحة: ${donorList}`,
+      errorStyle: "stop",
+    },
+  ]);
+
   const refWs = makeDonorRefSheet(knownDonors, existingLines);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "الميزانية");
@@ -372,12 +502,59 @@ export function exportPRsTemplate(budgetLines: BudgetLine[], locations: Location
       new Date().toISOString().slice(0, 10),
     ],
   ]);
+
+  // Build the lists sheet and get the named ranges
+  const { ws: listsWs, names } = makeListsSheet(budgetLines, locations);
+
+  // Cascading dropdown: col B uses INDIRECT to show only codes for the chosen donor.
+  // The INDIRECT formula converts the donor name (e.g. "GH-2612") to the named-range
+  // name (e.g. "SYR_GH_2612") by replacing non-alphanumeric characters with "_".
+  const cascadeFormula =
+    `INDIRECT("SYR_"&SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(A2,"-","_")," ","_"),".","_"),"/","_"))`;
+
+  addValidations(ws, [
+    {
+      sqref: "A2:A1001",
+      formula1: "SYR_Donors",
+      errorTitle: "مانح غير صحيح",
+      error: "اختر المانح من القائمة المنسدلة",
+      errorStyle: "stop",
+    },
+    {
+      sqref: "B2:B1001",
+      formula1: cascadeFormula,
+      errorTitle: "كود غير صحيح",
+      error: "اختر المانح أولاً ثم اختر الكود من القائمة",
+      errorStyle: "stop",
+    },
+    {
+      sqref: "C2:C1001",
+      formula1: "SYR_Areas",
+      errorTitle: "منطقة غير موجودة",
+      error: "اختر المنطقة من القائمة",
+      errorStyle: "warning",
+    },
+    {
+      sqref: "D2:D1001",
+      formula1: "SYR_Centers",
+      errorTitle: "موقع غير موجود",
+      error: "اختر موقع التسليم من القائمة",
+      errorStyle: "warning",
+    },
+  ]);
+
   const budRef = makeBudgetRefSheet(budgetLines);
   const locRef = makeLocRefSheet(locations);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws,     "طلبات الشراء");
-  XLSX.utils.book_append_sheet(wb, budRef, "مرجع — بنود الميزانية");
-  XLSX.utils.book_append_sheet(wb, locRef, "مرجع — المواقع");
+  XLSX.utils.book_append_sheet(wb, ws,      "طلبات الشراء");
+  XLSX.utils.book_append_sheet(wb, budRef,  "مرجع — بنود الميزانية");
+  XLSX.utils.book_append_sheet(wb, locRef,  "مرجع — المواقع");
+  XLSX.utils.book_append_sheet(wb, listsWs, "قوائم");
+
+  // Register all named ranges in the workbook
+  if (!wb.Workbook) wb.Workbook = {};
+  wb.Workbook.Names = names;
+
   download(wb, "template_purchase_requests.xlsx");
 }
 
