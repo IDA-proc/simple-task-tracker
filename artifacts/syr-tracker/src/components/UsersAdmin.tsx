@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { AppUser, ALL_PAGES, PermLevel, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole } from "@/data/initialData";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Users, Plus, Edit, Shield, Eye, EyeOff, KeyRound, AlertTriangle } from "lucide-react";
 
 const PERM_OPTIONS: { value: PermLevel; label: string; color: string }[] = [
   { value: "none", label: "محجوب",  color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -30,18 +30,45 @@ function PermCell({ value, onChange }: { value: PermLevel; onChange: (v: PermLev
   );
 }
 
+function ConfirmDialog({
+  open, title, message, confirmLabel, confirmClass, onConfirm, onCancel,
+}: {
+  open: boolean; title: string; message: string; confirmLabel: string; confirmClass: string;
+  onConfirm: () => void; onCancel: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <Dialog open onOpenChange={onCancel}>
+      <DialogContent className="max-w-sm" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            {title}
+          </DialogTitle>
+          <DialogDescription>{message}</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-2 justify-end mt-2">
+          <Button variant="outline" onClick={onCancel}>إلغاء</Button>
+          <Button onClick={onConfirm} className={confirmClass}>{confirmLabel}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function UsersAdmin() {
   const { state, updateUser, addUser } = useStore();
   const { refreshFromStore } = useAuth();
-  const [editingUser, setEditingUser] = useState<AppUser | null>(null);
-  const [isAdding, setIsAdding] = useState(false);
-  const [showPassFor, setShowPassFor] = useState<string | null>(null);
-  const [filterRole, setFilterRole] = useState("all");
-  const [resetTarget, setResetTarget] = useState<AppUser | null>(null);
+  const [editingUser, setEditingUser]   = useState<AppUser | null>(null);
+  const [isAdding, setIsAdding]         = useState(false);
+  const [showPassFor, setShowPassFor]   = useState<string | null>(null);
+  const [filterRole, setFilterRole]     = useState("all");
+  const [resetTarget, setResetTarget]   = useState<AppUser | null>(null);
   const [resetNewPass, setResetNewPass] = useState("syr2026");
-  const [resetDone, setResetDone] = useState(false);
+  const [resetDone, setResetDone]       = useState(false);
+  const [confirmToggle, setConfirmToggle] = useState<AppUser | null>(null);
 
-  const users = state.users;
+  const users    = state.users;
   const filtered = filterRole === "all" ? users : users.filter(u => u.role === filterRole);
 
   const handlePermChange = (userId: string, page: string, val: PermLevel) => {
@@ -54,6 +81,7 @@ export function UsersAdmin() {
 
   const handleToggleActive = (user: AppUser) => {
     updateUser(user.id, { active: !user.active });
+    setConfirmToggle(null);
   };
 
   return (
@@ -86,7 +114,7 @@ export function UsersAdmin() {
         ))}
       </div>
 
-      {/* Users table with permissions */}
+      {/* Users list */}
       <div className="space-y-4">
         {filtered.map(user => (
           <Card key={user.id} className={`shadow-sm border ${!user.active ? "opacity-60" : ""}`}>
@@ -116,8 +144,9 @@ export function UsersAdmin() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleToggleActive(user)}
+                    onClick={() => setConfirmToggle(user)}
                     className={`text-xs px-3 py-1 rounded border transition-all ${user.active ? "border-red-200 text-red-600 hover:bg-red-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"}`}
+                    title={user.active ? "تعطيل الحساب" : "تفعيل الحساب"}
                   >
                     {user.active ? "تعطيل" : "تفعيل"}
                   </button>
@@ -135,7 +164,6 @@ export function UsersAdmin() {
               </div>
             </CardHeader>
 
-            {/* Permissions grid */}
             <CardContent className="pt-0 px-5 pb-4">
               <div className="border-t border-slate-100 pt-3">
                 <div className="flex items-center gap-1 mb-3">
@@ -151,10 +179,7 @@ export function UsersAdmin() {
                         {user.role === "Admin" ? (
                           <span className="text-xs px-2 py-0.5 rounded border bg-slate-800 text-white border-slate-700">كامل</span>
                         ) : (
-                          <PermCell
-                            value={perm as PermLevel}
-                            onChange={val => handlePermChange(user.id, page.key, val)}
-                          />
+                          <PermCell value={perm as PermLevel} onChange={val => handlePermChange(user.id, page.key, val)} />
                         )}
                       </div>
                     );
@@ -166,12 +191,25 @@ export function UsersAdmin() {
         ))}
       </div>
 
-      {/* Add/Edit User Modal */}
+      {/* Confirm toggle active dialog */}
+      <ConfirmDialog
+        open={!!confirmToggle}
+        title={confirmToggle?.active ? "تعطيل الحساب" : "تفعيل الحساب"}
+        message={confirmToggle?.active
+          ? `هل أنت متأكد من تعطيل حساب "${confirmToggle?.name}"؟ لن يتمكن من الدخول للنظام.`
+          : `هل تريد تفعيل حساب "${confirmToggle?.name}" مجدداً؟`}
+        confirmLabel={confirmToggle?.active ? "تعطيل" : "تفعيل"}
+        confirmClass={confirmToggle?.active ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}
+        onConfirm={() => confirmToggle && handleToggleActive(confirmToggle)}
+        onCancel={() => setConfirmToggle(null)}
+      />
+
+      {/* Add/Edit Modal */}
       {(isAdding || editingUser) && (
         <UserFormDialog
           user={editingUser}
           onClose={() => { setIsAdding(false); setEditingUser(null); }}
-          onSave={(data) => {
+          onSave={data => {
             if (editingUser) {
               updateUser(editingUser.id, data);
             } else {
@@ -195,11 +233,9 @@ export function UsersAdmin() {
                 إعادة تعيين كلمة المرور
               </DialogTitle>
               <DialogDescription>
-                تعيين كلمة مرور جديدة للمستخدم{" "}
-                <strong>{resetTarget.name}</strong>
+                تعيين كلمة مرور جديدة للمستخدم <strong>{resetTarget.name}</strong>
               </DialogDescription>
             </DialogHeader>
-
             {!resetDone ? (
               <div className="space-y-4 mt-1">
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
@@ -207,22 +243,14 @@ export function UsersAdmin() {
                 </div>
                 <div className="space-y-1">
                   <Label>كلمة المرور الجديدة</Label>
-                  <Input
-                    value={resetNewPass}
-                    onChange={e => setResetNewPass(e.target.value)}
-                    dir="ltr"
-                    placeholder="كلمة المرور الجديدة"
-                  />
+                  <Input value={resetNewPass} onChange={e => setResetNewPass(e.target.value)} dir="ltr" placeholder="كلمة المرور الجديدة" />
                   <p className="text-xs text-slate-400">الافتراضي: syr2026</p>
                 </div>
                 <div className="flex gap-2 justify-end">
                   <Button variant="outline" onClick={() => setResetTarget(null)}>إلغاء</Button>
                   <Button
                     disabled={!resetNewPass || resetNewPass.length < 4}
-                    onClick={() => {
-                      updateUser(resetTarget.id, { password: resetNewPass });
-                      setResetDone(true);
-                    }}
+                    onClick={() => { updateUser(resetTarget.id, { password: resetNewPass }); setResetDone(true); }}
                     className="bg-amber-600 hover:bg-amber-700"
                   >
                     تعيين كلمة المرور
@@ -241,9 +269,7 @@ export function UsersAdmin() {
                   <p className="text-xs text-slate-500">أخبر الموظف بهذه الكلمة ليدخل ويغيرها من ملفه الشخصي</p>
                 </div>
                 <div className="flex justify-end">
-                  <Button onClick={() => { setResetTarget(null); setResetDone(false); }}>
-                    إغلاق
-                  </Button>
+                  <Button onClick={() => { setResetTarget(null); setResetDone(false); }}>إغلاق</Button>
                 </div>
               </div>
             )}
@@ -254,21 +280,17 @@ export function UsersAdmin() {
   );
 }
 
-function UserFormDialog({
-  user, onClose, onSave, existingUsers
-}: {
-  user: AppUser | null;
-  onClose: () => void;
-  onSave: (data: Partial<AppUser>) => void;
-  existingUsers: AppUser[];
+function UserFormDialog({ user, onClose, onSave, existingUsers }: {
+  user: AppUser | null; onClose: () => void;
+  onSave: (data: Partial<AppUser>) => void; existingUsers: AppUser[];
 }) {
   const isEdit = !!user;
-  const [name, setName]     = useState(user?.name || "");
+  const [name, setName]         = useState(user?.name || "");
   const [username, setUsername] = useState(user?.username || "");
   const [password, setPassword] = useState(user?.password || "syr2026");
-  const [role, setRole]     = useState(user?.role || "Programs");
-  const [dept, setDept]     = useState(user?.department || "");
-  const [error, setError]   = useState("");
+  const [role, setRole]         = useState(user?.role || "Programs");
+  const [dept, setDept]         = useState(user?.department || "");
+  const [error, setError]       = useState("");
 
   const handleSave = () => {
     if (!name || !username || !password || !role) { setError("يرجى ملء جميع الحقول"); return; }

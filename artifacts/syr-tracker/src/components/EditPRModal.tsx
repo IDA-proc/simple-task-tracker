@@ -57,6 +57,17 @@ function SectionHeader({ title, role }: { title: string; role: string }) {
   );
 }
 
+function FieldHint({ text }: { text: string }) {
+  return (
+    <span
+      className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-slate-200 text-slate-500 text-[9px] font-bold cursor-help hover:bg-blue-100 hover:text-blue-600 transition-colors mr-1 align-middle"
+      title={text}
+    >
+      ?
+    </span>
+  );
+}
+
 function StaffSelect({
   label,
   value,
@@ -183,15 +194,24 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
               <SectionHeader title="بيانات المشتريات" role="Procurement" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ استلام الطلب</Label>
+                  <Label className="text-xs">
+                    تاريخ استلام الطلب
+                    <FieldHint text="التاريخ الذي تلقّى فيه قسم المشتريات طلب الشراء رسمياً من البرامج — ينقل الطلب إلى مرحلة المشتريات" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.prReceived)} onChange={e => handle("prReceived", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ إعداد CBA / PO</Label>
+                  <Label className="text-xs">
+                    تاريخ إعداد CBA / PO
+                    <FieldHint text="مقارنة العروض (Cost Benefit Analysis) وإعداد أمر الشراء (Purchase Order) — ينقل الطلب إلى مرحلة التفاوض" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.cbaPO)} onChange={e => handle("cbaPO", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ اعتماد CBA</Label>
+                  <Label className="text-xs">
+                    تاريخ اعتماد CBA
+                    <FieldHint text="تاريخ موافقة الإدارة على مقارنة العروض ومنح أمر الشراء للمورد المختار" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.cbaOK)} onChange={e => handle("cbaOK", e.target.value)} />
                 </div>
                 <StaffSelect
@@ -245,11 +265,17 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
               <SectionHeader title="بيانات اللوجستيك" role="Logistics" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ التسليم المتفق عليه</Label>
+                  <Label className="text-xs">
+                    تاريخ التسليم المتفق عليه
+                    <FieldHint text="التاريخ المحدد مع المورد لتسليم البضاعة — ينقل الطلب إلى مرحلة الاستلام" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.agreedDel)} onChange={e => handle("agreedDel", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ الاستلام الفعلي</Label>
+                  <Label className="text-xs">
+                    تاريخ الاستلام الفعلي
+                    <FieldHint text="تاريخ استلام البضاعة فعلياً في الموقع — ينقل الطلب إلى مرحلة الدفع" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.actualDel)} onChange={e => handle("actualDel", e.target.value)} />
                 </div>
                 <StaffSelect
@@ -268,11 +294,17 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
               <SectionHeader title="بيانات المالية" role="Finance" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ تسليم الملف للمالية</Label>
+                  <Label className="text-xs">
+                    تاريخ تسليم الملف للمالية
+                    <FieldHint text="تاريخ إرسال ملف الدفع من المشتريات إلى قسم المالية — ينقل الطلب إلى مرحلة المالية" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.finFileDate)} onChange={e => handle("finFileDate", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ استلام المالية للملف</Label>
+                  <Label className="text-xs">
+                    تاريخ استلام المالية للملف
+                    <FieldHint text="تأكيد استلام قسم المالية للملف وبدء معالجة طلب الدفع" />
+                  </Label>
                   <Input type="date" value={toDateInputValue(formData.finRec)} onChange={e => handle("finRec", e.target.value)} />
                 </div>
                 <StaffSelect

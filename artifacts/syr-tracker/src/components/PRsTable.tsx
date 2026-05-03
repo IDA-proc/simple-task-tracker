@@ -1,25 +1,23 @@
 import { useState, useMemo } from "react";
-import { PR, loadStageRules } from "@/data/initialData";
+import { PR, loadStageRules, loadDeptStaff } from "@/data/initialData";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Edit, Eye, Search, X, AlertTriangle, UserCircle } from "lucide-react";
+import {
+  Edit, Eye, Search, X, AlertTriangle, UserCircle,
+  ChevronUp, ChevronDown, ChevronsUpDown, Filter, Download, SlidersHorizontal,
+} from "lucide-react";
 
 interface PRsTableProps {
   prs: PR[];
   userRole: string;
   onEdit?: (pr: PR) => void;
+  onView?: (pr: PR) => void;
 }
 
-const STAGE_COLORS: Record<number, string> = {
-  1: "bg-slate-100 text-slate-700 border-slate-300",
-  2: "bg-blue-100 text-blue-800 border-blue-200",
-  3: "bg-indigo-100 text-indigo-800 border-indigo-200",
-  4: "bg-orange-100 text-orange-800 border-orange-200",
-  5: "bg-purple-100 text-purple-800 border-purple-200",
-  6: "bg-emerald-100 text-emerald-800 border-emerald-200",
-};
+type SortCol = "id" | "date" | "estCost" | "stage" | "reqDelivery";
+type SortDir = "asc" | "desc";
 
 const DEPT_COLORS: Record<string, string> = {
   programs:    "bg-blue-50 text-blue-700 border-blue-200",
@@ -27,12 +25,12 @@ const DEPT_COLORS: Record<string, string> = {
   logistics:   "bg-emerald-50 text-emerald-700 border-emerald-200",
   finance:     "bg-purple-50 text-purple-700 border-purple-200",
 };
-
 const DEPT_LABELS: Record<string, string> = {
   programs: "بر", procurement: "مش", logistics: "لو", finance: "ما",
 };
 
 function canEdit(userRole: string, pr: PR): boolean {
+  if (userRole === "Management") return false;
   if (userRole === "Admin") return true;
   if (userRole === "Programs" && pr.stage === 1) return true;
   if (userRole === "Procurement") return true;
@@ -41,8 +39,8 @@ function canEdit(userRole: string, pr: PR): boolean {
   return false;
 }
 
-function isOverdue(pr: PR): boolean {
-  if (pr.stage === 6 || pr.actualDel) return false;
+function isOverdue(pr: PR, maxStage: number): boolean {
+  if (pr.stage === maxStage || pr.actualDel) return false;
   if (!pr.reqDelivery) return false;
   return new Date(pr.reqDelivery) < new Date();
 }
@@ -56,13 +54,67 @@ function PersonBadge({ name, dept }: { name: string; dept: string }) {
   );
 }
 
-export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
+function SortIcon({ col, sortCol, sortDir }: { col: SortCol; sortCol: SortCol | null; sortDir: SortDir }) {
+  if (sortCol !== col) return <ChevronsUpDown className="h-3 w-3 opacity-30 inline-block mr-1" />;
+  return sortDir === "asc"
+    ? <ChevronUp className="h-3 w-3 text-blue-600 inline-block mr-1" />
+    : <ChevronDown className="h-3 w-3 text-blue-600 inline-block mr-1" />;
+}
+
+function exportToCSV(prs: PR[]) {
+  const headers = ["الرقم","التاريخ","المانح","البند","المنطقة","الموقع","الوصف","تكلفة تقديرية","تكلفة فعلية","المرحلة","المورد","مسؤول البرامج","مسؤول المشتريات","مسؤول اللوجستيك","مسؤول المالية","حالة المشتريات","الحالة المالية","تاريخ الدفع"];
+  const rows = prs.map(pr => [
+    pr.id, pr.date, pr.donor, pr.code, pr.area, pr.center, pr.desc,
+    pr.estCost, pr.costUSD ?? "",
+    pr.stage, pr.supplier ?? "",
+    pr.personPrograms ?? "", pr.personProcurement ?? "",
+    pr.personLogistics ?? "", pr.personFinance ?? "",
+    pr.procSt ?? "", pr.finSt ?? "", pr.payDate ?? "",
+  ]);
+  const bom = "\uFEFF";
+  const csv = [headers, ...rows]
+    .map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+  const blob = new Blob([bom + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `SYR-Tracker-${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function PRsTable({ prs, userRole, onEdit, onView }: PRsTableProps) {
   const [search, setSearch] = useState("");
   const [filterDonor, setFilterDonor] = useState("الكل");
   const [filterStage, setFilterStage] = useState("الكل");
+  const [filterArea, setFilterArea] = useState("الكل");
+  const [filterPerson, setFilterPerson] = useState("الكل");
+  const [filterOverdue, setFilterOverdue] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [sortCol, setSortCol] = useState<SortCol | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
 
   const stageRules = loadStageRules();
-  const donors = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.donor)))], [prs]);
+  const maxStage = stageRules[stageRules.length - 1]?.stage ?? 6;
+
+  const donors  = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.donor)))], [prs]);
+  const areas   = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.area).filter(Boolean)))], [prs]);
+  const persons = useMemo(() => {
+    const all = new Set<string>();
+    prs.forEach(p => {
+      if (p.personPrograms)    all.add(p.personPrograms);
+      if (p.personProcurement) all.add(p.personProcurement);
+      if (p.personLogistics)   all.add(p.personLogistics);
+      if (p.personFinance)     all.add(p.personFinance);
+    });
+    return ["الكل", ...Array.from(all)];
+  }, [prs]);
+
+  const handleSort = (col: SortCol) => {
+    if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc");
+    else { setSortCol(col); setSortDir("asc"); }
+  };
 
   const filtered = useMemo(() => {
     let list = prs;
@@ -80,18 +132,58 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
         (pr.personFinance || "").toLowerCase().includes(q)
       );
     }
-    if (filterDonor !== "الكل") list = list.filter(pr => pr.donor === filterDonor);
-    if (filterStage !== "الكل") list = list.filter(pr => pr.stage === Number(filterStage));
+    if (filterDonor !== "الكل")  list = list.filter(pr => pr.donor === filterDonor);
+    if (filterStage !== "الكل")  list = list.filter(pr => pr.stage === Number(filterStage));
+    if (filterArea  !== "الكل")  list = list.filter(pr => pr.area  === filterArea);
+    if (filterPerson !== "الكل") list = list.filter(pr =>
+      pr.personPrograms === filterPerson ||
+      pr.personProcurement === filterPerson ||
+      pr.personLogistics === filterPerson ||
+      pr.personFinance === filterPerson
+    );
+    if (filterOverdue) list = list.filter(pr => isOverdue(pr, maxStage));
+
+    if (sortCol) {
+      list = [...list].sort((a, b) => {
+        let av: string | number = "";
+        let bv: string | number = "";
+        if (sortCol === "id")          { av = a.id;          bv = b.id; }
+        if (sortCol === "date")        { av = a.date;        bv = b.date; }
+        if (sortCol === "estCost")     { av = a.costUSD ?? a.estCost; bv = b.costUSD ?? b.estCost; }
+        if (sortCol === "stage")       { av = a.stage;       bv = b.stage; }
+        if (sortCol === "reqDelivery") { av = a.reqDelivery || ""; bv = b.reqDelivery || ""; }
+        if (typeof av === "number" && typeof bv === "number") return sortDir === "asc" ? av - bv : bv - av;
+        return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+      });
+    }
     return list;
-  }, [prs, search, filterDonor, filterStage]);
+  }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterOverdue, sortCol, sortDir, maxStage]);
 
-  const overdueCount = prs.filter(isOverdue).length;
+  const overdueCount = prs.filter(pr => isOverdue(pr, maxStage)).length;
+  const activeFilters = [filterDonor, filterStage, filterArea, filterPerson].filter(f => f !== "الكل").length + (filterOverdue ? 1 : 0);
 
-  const stageLabel = (stage: number) =>
-    stageRules.find(r => r.stage === stage)?.label ?? `مرحلة ${stage}`;
+  const stageLabel = (stage: number) => stageRules.find(r => r.stage === stage)?.label ?? `مرحلة ${stage}`;
+  const stageColor = (stage: number) => {
+    const rule = stageRules.find(r => r.stage === stage);
+    if (!rule) return "bg-slate-100 text-slate-700 border-slate-300";
+    const map: Record<string, string> = {
+      "bg-slate-400": "bg-slate-100 text-slate-700 border-slate-300",
+      "bg-blue-500": "bg-blue-100 text-blue-800 border-blue-200",
+      "bg-indigo-500": "bg-indigo-100 text-indigo-800 border-indigo-200",
+      "bg-violet-500": "bg-violet-100 text-violet-800 border-violet-200",
+      "bg-orange-500": "bg-orange-100 text-orange-800 border-orange-200",
+      "bg-purple-500": "bg-purple-100 text-purple-800 border-purple-200",
+      "bg-emerald-500": "bg-emerald-100 text-emerald-800 border-emerald-200",
+      "bg-teal-500": "bg-teal-100 text-teal-800 border-teal-200",
+      "bg-pink-500": "bg-pink-100 text-pink-800 border-pink-200",
+      "bg-red-500": "bg-red-100 text-red-800 border-red-200",
+    };
+    return map[rule.color] ?? "bg-slate-100 text-slate-700 border-slate-300";
+  };
 
   return (
     <div className="space-y-3">
+      {/* ── Search + action row ── */}
       <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
@@ -108,23 +200,31 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
             </button>
           )}
         </div>
-        <select
-          value={filterDonor}
-          onChange={e => setFilterDonor(e.target.value)}
-          className="border border-slate-200 rounded-md px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200 shrink-0"
-          data-testid="select-filter-donor"
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShowFilters(v => !v)}
+          className={`gap-1.5 shrink-0 ${activeFilters > 0 ? "border-blue-400 text-blue-700 bg-blue-50" : ""}`}
         >
-          {donors.map(d => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <select
-          value={filterStage}
-          onChange={e => setFilterStage(e.target.value)}
-          className="border border-slate-200 rounded-md px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200 shrink-0"
-          data-testid="select-filter-stage"
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          فلاتر
+          {activeFilters > 0 && (
+            <span className="bg-blue-600 text-white text-xs rounded-full px-1.5 py-0.5 leading-none">{activeFilters}</span>
+          )}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => exportToCSV(filtered)}
+          className="gap-1.5 shrink-0 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+          title="تصدير النتائج الحالية إلى Excel"
         >
-          <option value="الكل">كل المراحل</option>
-          {stageRules.map(r => <option key={r.stage} value={r.stage}>المرحلة {r.stage} — {r.label}</option>)}
-        </select>
+          <Download className="h-3.5 w-3.5" />
+          تصدير
+        </Button>
+
         <div className="flex items-center gap-2 shrink-0 text-sm text-slate-500">
           <span className="font-mono font-bold text-slate-700">{filtered.length}</span> طلب
           {overdueCount > 0 && (
@@ -136,27 +236,114 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
         </div>
       </div>
 
+      {/* ── Expanded filter panel ── */}
+      {showFilters && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-xs font-bold text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
+              <Filter className="h-3.5 w-3.5" /> فلاتر متقدمة
+            </p>
+            {activeFilters > 0 && (
+              <button
+                onClick={() => { setFilterDonor("الكل"); setFilterStage("الكل"); setFilterArea("الكل"); setFilterPerson("الكل"); setFilterOverdue(false); }}
+                className="text-xs text-red-500 hover:text-red-700 font-medium"
+              >
+                مسح الكل
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500">المانح</label>
+              <select value={filterDonor} onChange={e => setFilterDonor(e.target.value)}
+                className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                data-testid="select-filter-donor"
+              >
+                {donors.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500">المرحلة</label>
+              <select value={filterStage} onChange={e => setFilterStage(e.target.value)}
+                className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                data-testid="select-filter-stage"
+              >
+                <option value="الكل">كل المراحل</option>
+                {stageRules.map(r => <option key={r.stage} value={r.stage}>م{r.stage} — {r.label}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500">المنطقة</label>
+              <select value={filterArea} onChange={e => setFilterArea(e.target.value)}
+                className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              >
+                {areas.map(a => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500">الموظف المسؤول</label>
+              <select value={filterPerson} onChange={e => setFilterPerson(e.target.value)}
+                className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              >
+                {persons.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer w-fit">
+            <input
+              type="checkbox"
+              checked={filterOverdue}
+              onChange={e => setFilterOverdue(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 text-red-600"
+            />
+            <span className="text-sm text-slate-600 font-medium">المتأخرات فقط</span>
+            {overdueCount > 0 && <span className="text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold">{overdueCount}</span>}
+          </label>
+        </div>
+      )}
+
+      {/* ── Table ── */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <Table>
           <TableHeader className="bg-slate-50">
             <TableRow>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الرقم</TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">التاريخ</TableHead>
+              <TableHead
+                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                onClick={() => handleSort("id")}
+              >
+                الرقم <SortIcon col="id" sortCol={sortCol} sortDir={sortDir} />
+              </TableHead>
+              <TableHead
+                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                onClick={() => handleSort("date")}
+              >
+                التاريخ <SortIcon col="date" sortCol={sortCol} sortDir={sortDir} />
+              </TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">المانح / البند</TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الوصف</TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">التكلفة</TableHead>
-              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">المرحلة</TableHead>
+              <TableHead
+                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                onClick={() => handleSort("estCost")}
+              >
+                التكلفة <SortIcon col="estCost" sortCol={sortCol} sortDir={sortDir} />
+              </TableHead>
+              <TableHead
+                className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide cursor-pointer hover:bg-slate-100 select-none"
+                onClick={() => handleSort("stage")}
+              >
+                المرحلة <SortIcon col="stage" sortCol={sortCol} sortDir={sortDir} />
+              </TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">
                 <span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span>
               </TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الحالة</TableHead>
-              <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-16">تعديل</TableHead>
+              <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-20">إجراء</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.map(pr => {
-              const late = isOverdue(pr);
-              const stageColor = STAGE_COLORS[pr.stage] ?? "bg-slate-100 text-slate-700 border-slate-300";
+              const late = isOverdue(pr, maxStage);
+              const editable = canEdit(userRole, pr);
               const hasPersons = pr.personPrograms || pr.personProcurement || pr.personLogistics || pr.personFinance;
               return (
                 <TableRow
@@ -166,7 +353,7 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                 >
                   <TableCell className="font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      {late && <AlertTriangle className="h-3 w-3 text-red-500 shrink-0" />}
+                      {late && <AlertTriangle className="h-3 w-3 text-red-500 shrink-0" title="متأخر عن موعد التسليم" />}
                       {pr.id}
                     </div>
                   </TableCell>
@@ -188,12 +375,10 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={`${stageColor} border text-xs whitespace-nowrap font-semibold`}>
+                    <Badge variant="outline" className={`${stageColor(pr.stage)} border text-xs whitespace-nowrap font-semibold`}>
                       {pr.stage} · {stageLabel(pr.stage)}
                     </Badge>
                   </TableCell>
-
-                  {/* Responsible persons */}
                   <TableCell className="min-w-[140px]">
                     {hasPersons ? (
                       <div className="flex flex-col gap-1">
@@ -206,28 +391,35 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
                       <span className="text-xs text-slate-300">—</span>
                     )}
                   </TableCell>
-
                   <TableCell className="max-w-[140px]">
-                    {pr.procSt && (
-                      <p className="text-xs text-slate-600 truncate font-medium" title={pr.procSt}>{pr.procSt}</p>
-                    )}
-                    {pr.finSt && (
-                      <p className="text-xs text-slate-400 mt-0.5 truncate" title={pr.finSt}>{pr.finSt}</p>
-                    )}
+                    {pr.procSt && <p className="text-xs text-slate-600 truncate font-medium" title={pr.procSt}>{pr.procSt}</p>}
+                    {pr.finSt  && <p className="text-xs text-slate-400 mt-0.5 truncate" title={pr.finSt}>{pr.finSt}</p>}
                   </TableCell>
                   <TableCell className="text-center">
-                    {onEdit && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => onEdit(pr)}
-                        className={canEdit(userRole, pr) ? "text-blue-500 hover:text-blue-700 hover:bg-blue-50" : "text-slate-300 hover:text-slate-500 hover:bg-slate-50"}
-                        data-testid={`btn-edit-pr-${pr.id}`}
-                        title={canEdit(userRole, pr) ? "تعديل" : "عرض"}
-                      >
-                        {canEdit(userRole, pr) ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    )}
+                    <div className="flex items-center justify-center gap-1">
+                      {onView && (
+                        <Button
+                          variant="ghost" size="icon"
+                          onClick={() => onView(pr)}
+                          className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 h-7 w-7"
+                          title="عرض التفاصيل"
+                          data-testid={`btn-view-pr-${pr.id}`}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {onEdit && editable && (
+                        <Button
+                          variant="ghost" size="icon"
+                          onClick={() => onEdit(pr)}
+                          className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 h-7 w-7"
+                          title="تعديل"
+                          data-testid={`btn-edit-pr-${pr.id}`}
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               );
@@ -235,8 +427,8 @@ export function PRsTable({ prs, userRole, onEdit }: PRsTableProps) {
             {filtered.length === 0 && (
               <TableRow>
                 <TableCell colSpan={9} className="h-32 text-center text-slate-400 text-sm">
-                  {search || filterDonor !== "الكل" || filterStage !== "الكل"
-                    ? "لا توجد نتائج مطابقة للبحث"
+                  {search || activeFilters > 0
+                    ? "لا توجد نتائج مطابقة للبحث أو الفلاتر المحددة"
                     : "لا يوجد طلبات متاحة"}
                 </TableCell>
               </TableRow>

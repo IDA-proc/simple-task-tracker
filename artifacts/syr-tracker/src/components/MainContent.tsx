@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { PRsTable } from "./PRsTable";
 import { PRForm } from "./PRForm";
 import { EditPRModal } from "./EditPRModal";
+import { PRDetailModal } from "./PRDetailModal";
+import { KanbanView } from "./KanbanView";
 import Dashboard from "./Dashboard";
 import { BudgetView } from "./BudgetView";
 import { ChangelogView } from "./ChangelogView";
@@ -12,7 +14,7 @@ import { LocationsTable } from "./LocationsTable";
 import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
 import { PR } from "@/data/initialData";
-import { Plus, Lock } from "lucide-react";
+import { Plus, Lock, LayoutGrid, Table2 } from "lucide-react";
 
 const ROLE_CHANGELOG_COLORS: Record<string, string> = {
   Admin:       "bg-slate-700",
@@ -35,7 +37,6 @@ function nowTimestamp(): string {
   return new Date().toISOString();
 }
 
-// Map tab key → stage filter for PR lists
 const PR_STAGE_FILTER: Record<string, (stage: number) => boolean> = {
   requests:    () => true,
   procurement: s => s >= 2 && s <= 4,
@@ -43,7 +44,6 @@ const PR_STAGE_FILTER: Record<string, (stage: number) => boolean> = {
   finance:     s => s >= 4,
 };
 
-// Labels for the PR page header
 const TAB_LABELS: Record<string, string> = {
   requests:    "الطلبات",
   procurement: "طلبات المشتريات",
@@ -66,11 +66,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
   const { user, hasPerm } = useAuth();
 
   const [isPRFormOpen, setIsPRFormOpen] = useState(false);
-  const [editingPR, setEditingPR] = useState<PR | null>(null);
+  const [editingPR, setEditingPR]     = useState<PR | null>(null);
+  const [viewingPR, setViewingPR]     = useState<PR | null>(null);
+  const [viewMode, setViewMode]       = useState<"table" | "kanban">("table");
 
   const role = user?.role || "";
 
-  // ── PR list filtered by tab
   const stageFilter = PR_STAGE_FILTER[activeTab];
   const displayPRs = useMemo(() => {
     if (!stageFilter) return state.prs;
@@ -96,12 +97,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const pr = state.prs.find(p => p.id === id);
     const changes: string[] = [];
     if (pr) {
-      if (updates.procSt    && updates.procSt !== pr.procSt)       changes.push(`الحالة: ${updates.procSt}`);
-      if (updates.supplier  && updates.supplier !== pr.supplier)   changes.push(`المورد: ${updates.supplier}`);
-      if (updates.payDate   && !pr.payDate)                        changes.push("تم إدخال تاريخ الدفع ← مكتمل");
-      if (updates.actualDel && !pr.actualDel)                      changes.push("تم التسليم الفعلي");
-      if (updates.agreedDel && !pr.agreedDel)                      changes.push("تم تحديد تاريخ التسليم");
-      if (updates.finSt     && updates.finSt !== pr.finSt)         changes.push(`المالية: ${updates.finSt}`);
+      if (updates.procSt    && updates.procSt !== pr.procSt)     changes.push(`الحالة: ${updates.procSt}`);
+      if (updates.supplier  && updates.supplier !== pr.supplier)  changes.push(`المورد: ${updates.supplier}`);
+      if (updates.payDate   && !pr.payDate)                       changes.push("تم إدخال تاريخ الدفع ← مكتمل");
+      if (updates.actualDel && !pr.actualDel)                     changes.push("تم التسليم الفعلي");
+      if (updates.agreedDel && !pr.agreedDel)                     changes.push("تم تحديد تاريخ التسليم");
+      if (updates.finSt     && updates.finSt !== pr.finSt)        changes.push(`المالية: ${updates.finSt}`);
     }
     addChangelog({
       who:   user?.name || "مجهول",
@@ -113,7 +114,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     setEditingPR(null);
   };
 
-  // ── Routing
   switch (activeTab) {
     case "dashboard":
       return <Dashboard />;
@@ -149,32 +149,62 @@ export function MainContent({ activeTab }: { activeTab: string }) {
       const pageKey = activeTab;
       if (!hasPerm(pageKey)) return <NoAccess />;
 
-      const canEdit = hasPerm(pageKey, "edit");
+      // Management is always read-only
+      const canEdit = role !== "Management" && hasPerm(pageKey, "edit");
       const canCreate = (role === "Programs" || role === "Admin") && activeTab === "requests";
 
       return (
         <div className="space-y-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between mb-2 flex-wrap gap-3">
             <div>
               <h2 className="text-xl font-bold text-slate-800">{TAB_LABELS[activeTab] || activeTab}</h2>
               <p className="text-xs text-slate-400 mt-0.5">{displayPRs.length} طلب</p>
             </div>
-            {canCreate && (
-              <Button
-                onClick={() => setIsPRFormOpen(true)}
-                className="bg-blue-600 hover:bg-blue-700 gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                طلب جديد
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {/* View toggle */}
+              <div className="flex items-center bg-slate-100 rounded-lg p-1 gap-1">
+                <button
+                  onClick={() => setViewMode("table")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === "table" ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700"}`}
+                  title="عرض جدول"
+                >
+                  <Table2 className="h-3.5 w-3.5" />
+                  جدول
+                </button>
+                <button
+                  onClick={() => setViewMode("kanban")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === "kanban" ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700"}`}
+                  title="عرض Kanban"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  لوحة
+                </button>
+              </div>
+
+              {canCreate && (
+                <Button onClick={() => setIsPRFormOpen(true)} className="bg-blue-600 hover:bg-blue-700 gap-2">
+                  <Plus className="h-4 w-4" />
+                  طلب جديد
+                </Button>
+              )}
+            </div>
           </div>
 
-          <PRsTable
-            prs={displayPRs}
-            userRole={role}
-            onEdit={canEdit ? pr => setEditingPR(pr) : undefined}
-          />
+          {viewMode === "table" ? (
+            <PRsTable
+              prs={displayPRs}
+              userRole={role}
+              onEdit={canEdit ? pr => setEditingPR(pr) : undefined}
+              onView={pr => setViewingPR(pr)}
+            />
+          ) : (
+            <KanbanView
+              prs={displayPRs}
+              userRole={role}
+              onView={pr => setViewingPR(pr)}
+              onEdit={canEdit ? pr => setEditingPR(pr) : undefined}
+            />
+          )}
 
           {isPRFormOpen && (
             <PRForm
@@ -193,6 +223,14 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               onClose={() => setEditingPR(null)}
               onSubmit={updates => handleUpdatePR(editingPR.id, updates)}
               suppliers={state.suppliers}
+            />
+          )}
+
+          {viewingPR && (
+            <PRDetailModal
+              pr={viewingPR}
+              suppliers={state.suppliers}
+              onClose={() => setViewingPR(null)}
             />
           )}
         </div>
