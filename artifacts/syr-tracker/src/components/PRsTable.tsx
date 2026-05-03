@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { PR, loadStageRules, loadDeptStaff } from "@/data/initialData";
+import { PR, loadStageRules, loadDeptStaff, loadProcThresholds } from "@/data/initialData";
 import { exportPRsData } from "@/utils/excelIO";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +78,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
   const [filterStage, setFilterStage] = useState("الكل");
   const [filterArea, setFilterArea] = useState("الكل");
   const [filterPerson, setFilterPerson] = useState("الكل");
+  const [filterMethod, setFilterMethod] = useState("الكل");
   const [filterOverdue, setFilterOverdue] = useState(false);
   const [filterOverrun, setFilterOverrun] = useState(false);
   const [filterDateFrom, setFilterDateFrom] = useState("");
@@ -91,6 +92,12 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
 
   const donors  = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.donor)))], [prs]);
   const areas   = useMemo(() => ["الكل", ...Array.from(new Set(prs.map(p => p.area).filter(Boolean)))], [prs]);
+  const methods = useMemo(() => {
+    const fromPRs = Array.from(new Set(prs.map(p => p.procurementMethod).filter(Boolean))) as string[];
+    const fromSettings = loadProcThresholds().map(t => t.name);
+    const all = Array.from(new Set([...fromSettings, ...fromPRs]));
+    return ["الكل", ...all];
+  }, [prs]);
   const persons = useMemo(() => {
     const all = new Set<string>();
     prs.forEach(p => {
@@ -123,9 +130,10 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
         (pr.personFinance || "").toLowerCase().includes(q)
       );
     }
-    if (filterDonor !== "الكل")  list = list.filter(pr => pr.donor === filterDonor);
-    if (filterStage !== "الكل")  list = list.filter(pr => pr.stage === Number(filterStage));
-    if (filterArea  !== "الكل")  list = list.filter(pr => pr.area  === filterArea);
+    if (filterDonor  !== "الكل") list = list.filter(pr => pr.donor === filterDonor);
+    if (filterStage  !== "الكل") list = list.filter(pr => pr.stage === Number(filterStage));
+    if (filterArea   !== "الكل") list = list.filter(pr => pr.area  === filterArea);
+    if (filterMethod !== "الكل") list = list.filter(pr => pr.procurementMethod === filterMethod);
     if (filterPerson !== "الكل") list = list.filter(pr =>
       pr.personPrograms === filterPerson ||
       pr.personProcurement === filterPerson ||
@@ -158,11 +166,11 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
       });
     }
     return list;
-  }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterOverdue, filterOverrun, filterDateFrom, filterDateTo, sortCol, sortDir, maxStage]);
+  }, [prs, search, filterDonor, filterStage, filterArea, filterPerson, filterMethod, filterOverdue, filterOverrun, filterDateFrom, filterDateTo, sortCol, sortDir, maxStage]);
 
   const overdueCount  = prs.filter(pr => isOverdue(pr, maxStage)).length;
   const overrunCount  = prs.filter(pr => (`${pr.donor}||${pr.code}`) in budgetOverrun).length;
-  const activeFilters = [filterDonor, filterStage, filterArea, filterPerson].filter(f => f !== "الكل").length
+  const activeFilters = [filterDonor, filterStage, filterArea, filterPerson, filterMethod].filter(f => f !== "الكل").length
     + (filterOverdue ? 1 : 0) + (filterOverrun ? 1 : 0)
     + (filterDateFrom || filterDateTo ? 1 : 0);
 
@@ -301,7 +309,8 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               <button
                 onClick={() => {
                   setFilterDonor("الكل"); setFilterStage("الكل"); setFilterArea("الكل");
-                  setFilterPerson("الكل"); setFilterOverdue(false); setFilterOverrun(false);
+                  setFilterPerson("الكل"); setFilterMethod("الكل");
+                  setFilterOverdue(false); setFilterOverrun(false);
                   setFilterDateFrom(""); setFilterDateTo("");
                 }}
                 className="text-xs text-red-500 hover:text-red-700 font-medium"
@@ -344,6 +353,14 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                 className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
               >
                 {persons.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-500">عتبة الشراء</label>
+              <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}
+                className="w-full border border-slate-200 rounded-md px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-200"
+              >
+                {methods.map(m => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
           </div>
@@ -463,6 +480,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">
                 <span className="flex items-center gap-1"><UserCircle className="h-3.5 w-3.5" />المسؤولون</span>
               </TableHead>
+              <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">عتبة الشراء</TableHead>
               <TableHead className="text-right font-bold text-slate-600 text-xs uppercase tracking-wide">الحالة</TableHead>
               <TableHead className="text-center font-bold text-slate-600 text-xs uppercase tracking-wide w-36">إجراء</TableHead>
             </TableRow>
@@ -537,6 +555,12 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                       <span className="text-xs text-slate-300">—</span>
                     )}
                   </TableCell>
+                  <TableCell>
+                    {pr.procurementMethod
+                      ? <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 whitespace-nowrap">{pr.procurementMethod}</span>
+                      : <span className="text-xs text-slate-300">—</span>
+                    }
+                  </TableCell>
                   <TableCell className="max-w-[140px]">
                     {pr.procSt && <p className="text-xs text-slate-600 truncate font-medium" title={pr.procSt}>{pr.procSt}</p>}
                     {pr.finSt  && <p className="text-xs text-slate-400 mt-0.5 truncate" title={pr.finSt}>{pr.finSt}</p>}
@@ -573,7 +597,7 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
             })}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={9} className="h-32 text-center text-slate-400 text-sm">
+                <TableCell colSpan={10} className="h-32 text-center text-slate-400 text-sm">
                   {search || activeFilters > 0
                     ? "لا توجد نتائج مطابقة للبحث أو الفلاتر المحددة"
                     : "لا يوجد طلبات متاحة"}
