@@ -1,4 +1,4 @@
-import { PR, Supplier, StageRule, ProcurementThreshold, Signatory } from "@/data/initialData";
+import { PR, PRHistoryEntry, Supplier, StageRule, ProcurementThreshold, Signatory } from "@/data/initialData";
 
 function row(label: string, value?: string | number) {
   if (!value && value !== 0) return "";
@@ -45,6 +45,59 @@ const ROLE_BG: Record<string, string> = {
   Logistics: "#f0fdf4", Finance: "#faf5ff", Admin: "#f1f5f9",
 };
 
+const ROLE_AR_AUDIT: Record<string, string> = {
+  Management: "الإدارة", Programs: "البرامج", Procurement: "المشتريات",
+  Logistics: "اللوجستيك", Finance: "المالية", Admin: "مدير النظام",
+};
+
+function auditTrailBlock(history: PRHistoryEntry[]) {
+  if (!history || history.length === 0) return "";
+  const sorted = [...history].sort((a, b) => a.time.localeCompare(b.time));
+
+  const rows = sorted.map((h, idx) => {
+    const dt = new Date(h.time);
+    const dateStr = dt.toLocaleDateString("ar-SY", { year: "numeric", month: "short", day: "numeric" });
+    const timeStr = dt.toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
+    const roleAr = ROLE_AR_AUDIT[h.role] ?? h.role;
+    const isCreate = !h.from;
+    const bgStyle = idx % 2 === 0 ? "background:#fff" : "background:#f8fafc";
+
+    const changeCell = isCreate
+      ? `<td class="audit-change" colspan="2" style="color:#065f46;font-style:italic">إنشاء الطلب — ${h.to}</td>`
+      : `<td class="audit-from">${h.from ?? ""}</td><td class="audit-arrow">←</td><td class="audit-to">${h.to}</td>`;
+
+    return `
+      <tr style="${bgStyle}">
+        <td class="audit-num">${idx + 1}</td>
+        <td class="audit-datetime"><div class="audit-date">${dateStr}</div><div class="audit-time">${timeStr}</div></td>
+        <td class="audit-who"><div class="audit-name">${h.who}</div><div class="audit-role">${roleAr}</div></td>
+        <td class="audit-field">${h.field}</td>
+        ${changeCell}
+      </tr>`;
+  }).join("");
+
+  return `
+  <div class="audit-section">
+    <div class="audit-header">
+      <span class="audit-icon">📋</span>
+      سجل التغييرات والتدقيق
+      <span class="audit-count">${history.length} حدث</span>
+    </div>
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>التاريخ والوقت</th>
+          <th>المستخدم</th>
+          <th>الحقل</th>
+          <th colspan="3">التغيير</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
 function signatoryBlock(signatories: Signatory[]) {
   if (signatories.length === 0) return "";
   const boxes = signatories.map((s, idx) => {
@@ -79,7 +132,7 @@ function signatoryBlock(signatories: Signatory[]) {
   </div>`;
 }
 
-export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], thresholds?: ProcurementThreshold[]) {
+export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], thresholds?: ProcurementThreshold[], history?: PRHistoryEntry[]) {
   const stageRule   = stageRules.find(r => r.stage === pr.stage);
   const supplier    = suppliers.find(s => s.name === pr.supplier);
   const maxStage    = stageRules[stageRules.length - 1]?.stage ?? 6;
@@ -367,9 +420,78 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], 
       margin-bottom: 4px;
     }
 
+    /* ── Audit trail ── */
+    .audit-section {
+      margin-top: 20px;
+      border: 1.5px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+      page-break-inside: auto;
+    }
+    .audit-header {
+      background: #334155;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .audit-icon { font-size: 13px; }
+    .audit-count {
+      margin-right: auto;
+      background: rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 1px 8px;
+      font-size: 9px;
+      font-weight: 600;
+    }
+    .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+    }
+    .audit-table thead tr {
+      background: #f1f5f9;
+    }
+    .audit-table th {
+      padding: 5px 8px;
+      text-align: right;
+      font-size: 9px;
+      font-weight: 700;
+      color: #475569;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    .audit-table td {
+      padding: 5px 8px;
+      vertical-align: middle;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 9.5px;
+    }
+    .audit-num {
+      width: 24px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 9px;
+    }
+    .audit-datetime { width: 72px; }
+    .audit-date { font-weight: 600; color: #0f172a; }
+    .audit-time { font-size: 8.5px; color: #64748b; }
+    .audit-who { width: 80px; }
+    .audit-name { font-weight: 700; color: #0f172a; }
+    .audit-role { font-size: 8px; color: #64748b; }
+    .audit-field { font-weight: 600; color: #1d4ed8; width: 90px; }
+    .audit-from { color: #b91c1c; text-decoration: line-through; font-size: 9px; max-width: 80px; }
+    .audit-arrow { color: #94a3b8; text-align: center; font-size: 11px; width: 14px; }
+    .audit-to { color: #065f46; font-weight: 600; font-size: 9px; }
+    .audit-change { font-size: 9.5px; }
+
     @media print {
       body { padding: 0; }
       @page { margin: 15mm 12mm; size: A4; }
+      .audit-section { page-break-inside: auto; }
+      .audit-table tr { page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -461,6 +583,9 @@ export function printPR(pr: PR, stageRules: StageRule[], suppliers: Supplier[], 
       ${pr.personFinance     ? `<div class="person-card person-finance"><div class="person-dept">المالية</div><div class="person-name">${pr.personFinance}</div></div>` : ""}
     </div>
   </div>` : ""}
+
+  <!-- Audit Trail -->
+  ${auditTrailBlock(history ?? pr.history ?? [])}
 
   <!-- Signatory Chain -->
   ${signatories.length > 0 ? signatoryBlock(signatories) : ""}
