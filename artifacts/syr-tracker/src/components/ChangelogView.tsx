@@ -1,42 +1,50 @@
 import { useStore } from "@/data/store";
+import { useLang, useT } from "@/i18n/LanguageContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROLE_ARABIC } from "@/data/initialData";
 import { History } from "lucide-react";
 
-function relativeTime(iso: string): string {
-  if (!iso || iso === "الآن") return "الآن";
+const ROLE_EN: Record<string, string> = {
+  Admin: "Admin", Management: "Management", Programs: "Programs",
+  Procurement: "Procurement", Logistics: "Logistics", Finance: "Finance",
+};
+
+function relativeTime(iso: string, isEn: boolean): string {
+  if (!iso || iso === "الآن") return isEn ? "just now" : "الآن";
   const diff = Date.now() - new Date(iso).getTime();
-  if (isNaN(diff) || diff < 0) return "الآن";
+  if (isNaN(diff) || diff < 0) return isEn ? "just now" : "الآن";
   const mins = Math.floor(diff / 60000);
-  if (mins < 1)   return "الآن";
-  if (mins < 60)  return `منذ ${mins} دقيقة`;
+  if (mins < 1)   return isEn ? "just now" : "الآن";
+  if (mins < 60)  return isEn ? `${mins}m ago` : `منذ ${mins} دقيقة`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24)   return `منذ ${hrs} ساعة`;
+  if (hrs < 24)   return isEn ? `${hrs}h ago` : `منذ ${hrs} ساعة`;
   const days = Math.floor(hrs / 24);
-  if (days < 7)   return `منذ ${days} يوم`;
-  return new Date(iso).toLocaleDateString("ar-SY", { day: "numeric", month: "short" });
+  if (days < 7)   return isEn ? `${days}d ago` : `منذ ${days} يوم`;
+  return new Date(iso).toLocaleDateString(isEn ? "en-US" : "ar-SY", { day: "numeric", month: "short" });
 }
 
-function absoluteTime(iso: string): string {
+function absoluteTime(iso: string, isEn: boolean): string {
   if (!iso || iso === "الآن") return "";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleString("ar-SY", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
+  return d.toLocaleString(isEn ? "en-US" : "ar-SY", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
 }
 
 export function ChangelogView() {
   const { state } = useStore();
   const { changelog } = state;
+  const t = useT();
+  const { isEn } = useLang();
 
   return (
     <Card className="max-w-2xl mx-auto shadow-sm">
       <CardHeader className="border-b border-slate-100 pb-4">
         <CardTitle className="flex items-center gap-2 text-slate-800">
           <History className="h-5 w-5 text-slate-500" />
-          سجل النشاطات
+          {t("سجل النشاطات", "Activity Log")}
           {changelog.length > 0 && (
             <span className="mr-auto text-xs font-mono bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">
-              {changelog.length} إجراء
+              {changelog.length} {t("إجراء", "actions")}
             </span>
           )}
         </CardTitle>
@@ -45,8 +53,8 @@ export function ChangelogView() {
         {changelog.length === 0 ? (
           <div className="text-center text-slate-400 py-16 flex flex-col items-center gap-3">
             <History className="h-10 w-10 text-slate-200" />
-            <p className="text-sm">لا يوجد نشاطات مسجلة بعد</p>
-            <p className="text-xs text-slate-300">ستظهر هنا كل التعديلات التي يجريها الفريق</p>
+            <p className="text-sm">{t("لا يوجد نشاطات مسجلة بعد", "No activity recorded yet")}</p>
+            <p className="text-xs text-slate-300">{t("ستظهر هنا كل التعديلات التي يجريها الفريق", "All team changes will appear here")}</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-50">
@@ -66,12 +74,14 @@ export function ChangelogView() {
                     <span className="font-semibold text-sm text-slate-800">{entry.who}</span>
                     <span
                       className="text-xs text-slate-400 font-mono shrink-0"
-                      title={absoluteTime(entry.time)}
+                      title={absoluteTime(entry.time, isEn)}
                     >
-                      {relativeTime(entry.time)}
+                      {relativeTime(entry.time, isEn)}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mb-1">{ROLE_ARABIC[entry.role] || entry.role}</p>
+                  <p className="text-xs text-slate-400 mb-1">
+                    {isEn ? (ROLE_EN[entry.role] || entry.role) : (ROLE_ARABIC[entry.role] || entry.role)}
+                  </p>
                   <p className="text-sm text-slate-700 leading-relaxed">{entry.msg}</p>
                 </div>
               </div>

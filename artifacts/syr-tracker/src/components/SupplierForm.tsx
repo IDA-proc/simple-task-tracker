@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useStore, useAuth } from "@/data/store";
+import { useT } from "@/i18n/LanguageContext";
 import { Supplier, loadSupplierCategories } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ interface SupplierFormProps {
 export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
   const { state, addSupplier, updateSupplier, addChangelog } = useStore();
   const { user } = useAuth();
+  const t = useT();
   const categories = loadSupplierCategories();
 
   const [formData, setFormData] = useState<Partial<Supplier>>(
@@ -51,35 +53,33 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent dir="rtl" className="max-w-lg">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{supplier ? 'تعديل مورد' : 'إضافة مورد جديد'}</DialogTitle>
-          <DialogDescription>{supplier ? 'تعديل بيانات المورد' : 'إدخال بيانات المورد الجديد'}</DialogDescription>
+          <DialogTitle>{supplier ? t('تعديل مورد', 'Edit Supplier') : t('إضافة مورد جديد', 'Add New Supplier')}</DialogTitle>
+          <DialogDescription>{supplier ? t('تعديل بيانات المورد', 'Update supplier details') : t('إدخال بيانات المورد الجديد', 'Enter new supplier details')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
 
-          {/* Name */}
           <div className="space-y-1">
-            <Label>اسم الشركة / المورد <span className="text-red-500">*</span></Label>
+            <Label>{t("اسم الشركة / المورد", "Company / Supplier Name")} <span className="text-red-500">*</span></Label>
             <Input
               required
               value={formData.name || ''}
               onChange={e => setFormData({ ...formData, name: e.target.value })}
-              placeholder="مثال: شركة النور للتوريدات"
+              placeholder={t("مثال: شركة النور للتوريدات", "e.g. Al-Nour Trading Co.")}
             />
           </div>
 
-          {/* Category (dropdown) + Location */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>الفئة <span className="text-red-500">*</span></Label>
+              <Label>{t("الفئة", "Category")} <span className="text-red-500">*</span></Label>
               <Select
                 required
                 value={formData.category || ""}
                 onValueChange={val => setFormData({ ...formData, category: val })}
               >
-                <SelectTrigger className="text-right">
-                  <SelectValue placeholder="اختر الفئة" />
+                <SelectTrigger>
+                  <SelectValue placeholder={t("اختر الفئة", "Select category")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map(cat => (
@@ -89,29 +89,28 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>الموقع / المنطقة <span className="text-red-500">*</span></Label>
+              <Label>{t("الموقع / المنطقة", "Location / Area")} <span className="text-red-500">*</span></Label>
               <Input
                 required
                 value={formData.location || ''}
                 onChange={e => setFormData({ ...formData, location: e.target.value })}
-                placeholder="مثال: دمشق"
+                placeholder={t("مثال: دمشق", "e.g. Damascus")}
               />
             </div>
           </div>
 
-          {/* Contact + Phone */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>جهة الاتصال <span className="text-red-500">*</span></Label>
+              <Label>{t("جهة الاتصال", "Contact Person")} <span className="text-red-500">*</span></Label>
               <Input
                 required
                 value={formData.contact || ''}
                 onChange={e => setFormData({ ...formData, contact: e.target.value })}
-                placeholder="اسم المسؤول"
+                placeholder={t("اسم المسؤول", "Contact name")}
               />
             </div>
             <div className="space-y-1">
-              <Label>رقم الهاتف <span className="text-red-500">*</span></Label>
+              <Label>{t("رقم الهاتف", "Phone Number")} <span className="text-red-500">*</span></Label>
               <Input
                 required
                 value={formData.phone || ''}
@@ -122,11 +121,10 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
             </div>
           </div>
 
-          {/* Email (optional) */}
           <div className="space-y-1">
             <Label>
-              البريد الإلكتروني
-              <span className="text-xs text-slate-400 font-normal mr-1">(اختياري)</span>
+              {t("البريد الإلكتروني", "Email")}
+              <span className="text-xs text-slate-400 font-normal mr-1">({t("اختياري", "optional")})</span>
             </Label>
             <Input
               type="email"
@@ -137,13 +135,12 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
             />
           </div>
 
-          {/* Notes */}
           <div className="space-y-1">
-            <Label>ملاحظات</Label>
+            <Label>{t("ملاحظات", "Notes")}</Label>
             <Textarea
               value={formData.notes || ''}
               onChange={e => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="أي ملاحظات إضافية..."
+              placeholder={t("أي ملاحظات إضافية...", "Any additional notes...")}
               rows={2}
             />
           </div>
@@ -153,9 +150,9 @@ export function SupplierForm({ supplier, onClose }: SupplierFormProps) {
               type="submit"
               disabled={!formData.name || !formData.category || !formData.location || !formData.contact || !formData.phone}
             >
-              {supplier ? 'حفظ التعديلات' : 'إضافة المورد'}
+              {supplier ? t('حفظ التعديلات', 'Save Changes') : t('إضافة المورد', 'Add Supplier')}
             </Button>
-            <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{t("إلغاء", "Cancel")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

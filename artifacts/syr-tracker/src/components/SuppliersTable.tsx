@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
+import { useT } from "@/i18n/LanguageContext";
 import { Supplier } from "@/data/initialData";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -24,28 +25,29 @@ function ConfirmDialog({
 }: {
   open: boolean; supplier: Supplier | null; onConfirm: () => void; onCancel: () => void;
 }) {
+  const t = useT();
   if (!open || !supplier) return null;
   return (
     <Dialog open onOpenChange={onCancel}>
-      <DialogContent className="max-w-sm" dir="rtl">
+      <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
-            {supplier.active ? "إيقاف المورد" : "تفعيل المورد"}
+            {supplier.active ? t("إيقاف المورد", "Deactivate Supplier") : t("تفعيل المورد", "Activate Supplier")}
           </DialogTitle>
           <DialogDescription>
             {supplier.active
-              ? `هل أنت متأكد من إيقاف المورد "${supplier.name}"؟ لن يظهر في قوائم الاختيار.`
-              : `هل تريد تفعيل المورد "${supplier.name}" مجدداً؟`}
+              ? t(`هل أنت متأكد من إيقاف المورد "${supplier.name}"؟ لن يظهر في قوائم الاختيار.`, `Are you sure you want to deactivate "${supplier.name}"? They won't appear in selection lists.`)
+              : t(`هل تريد تفعيل المورد "${supplier.name}" مجدداً؟`, `Do you want to reactivate "${supplier.name}"?`)}
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-2 justify-end mt-2">
-          <Button variant="outline" onClick={onCancel}>إلغاء</Button>
+          <Button variant="outline" onClick={onCancel}>{t("إلغاء", "Cancel")}</Button>
           <Button
             onClick={onConfirm}
             className={supplier.active ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}
           >
-            {supplier.active ? "إيقاف" : "تفعيل"}
+            {supplier.active ? t("إيقاف", "Deactivate") : t("تفعيل", "Activate")}
           </Button>
         </div>
       </DialogContent>
@@ -56,6 +58,7 @@ function ConfirmDialog({
 export function SuppliersTable() {
   const { state, updateSupplier, addSupplier, addChangelog } = useStore();
   const { user } = useAuth();
+  const t = useT();
   const [isFormOpen, setIsFormOpen]           = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [confirmSupplier, setConfirmSupplier] = useState<Supplier | null>(null);
@@ -109,27 +112,27 @@ export function SuppliersTable() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-2">
-        <h2 className="text-2xl font-bold text-slate-800">إدارة الموردين</h2>
+        <h2 className="text-2xl font-bold text-slate-800">{t("إدارة الموردين", "Suppliers Management")}</h2>
         <div className="flex flex-wrap gap-2 items-center">
           <Button
             variant="outline"
             size="sm"
             onClick={() => exportSuppliersTemplate()}
             className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
-            title="تحميل نموذج Excel فارغ لملء البيانات"
+            title={t("تحميل نموذج Excel فارغ لملء البيانات", "Download blank Excel template")}
           >
             <FileDown className="h-4 w-4" />
-            تحميل النموذج
+            {t("تحميل النموذج", "Download Template")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => exportSuppliersData(state.suppliers)}
             className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-            title="تصدير الموردين الحاليين إلى Excel"
+            title={t("تصدير الموردين الحاليين إلى Excel", "Export suppliers to Excel")}
           >
             <Download className="h-4 w-4" />
-            تصدير Excel
+            {t("تصدير Excel", "Export Excel")}
           </Button>
           {canEdit && (
             <>
@@ -139,10 +142,10 @@ export function SuppliersTable() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={importing}
                 className="gap-1.5 text-orange-700 border-orange-300 hover:bg-orange-50"
-                title="استيراد موردين من ملف Excel"
+                title={t("استيراد موردين من ملف Excel", "Import suppliers from Excel")}
               >
                 <Upload className="h-4 w-4" />
-                {importing ? "جارٍ الاستيراد..." : "استيراد Excel"}
+                {importing ? t("جارٍ الاستيراد...", "Importing...") : t("استيراد Excel", "Import Excel")}
               </Button>
               <input
                 ref={fileInputRef}
@@ -153,7 +156,7 @@ export function SuppliersTable() {
               />
               <Button onClick={() => setIsFormOpen(true)} className="bg-orange-600 hover:bg-orange-700 gap-1.5">
                 <Plus className="h-4 w-4" />
-                إضافة مورد
+                {t("إضافة مورد", "Add Supplier")}
               </Button>
             </>
           )}
@@ -171,8 +174,8 @@ export function SuppliersTable() {
             : <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           }
           <div>
-            {importResult.added > 0 && <p>✓ تمت إضافة <strong>{importResult.added}</strong> مورد بنجاح</p>}
-            {importResult.skipped > 0 && <p>⟳ تم تخطي <strong>{importResult.skipped}</strong> (موجود مسبقاً)</p>}
+            {importResult.added > 0 && <p>✓ {t("تمت إضافة", "Added")} <strong>{importResult.added}</strong> {t("مورد بنجاح", "supplier(s) successfully")}</p>}
+            {importResult.skipped > 0 && <p>⟳ {t("تم تخطي", "Skipped")} <strong>{importResult.skipped}</strong> ({t("موجود مسبقاً", "already exists")})</p>}
             {importResult.errors.map((e, i) => <p key={i} className="text-red-700">✗ {e}</p>)}
           </div>
           <button onClick={() => setImportResult(null)} className="mr-auto text-slate-400 hover:text-slate-600 shrink-0">✕</button>
@@ -180,16 +183,16 @@ export function SuppliersTable() {
       )}
 
       <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-        <Table dir="rtl">
+        <Table>
           <TableHeader className="bg-slate-50">
             <TableRow>
-              <TableHead className="text-right font-bold text-slate-700">ID</TableHead>
-              <TableHead className="text-right font-bold text-slate-700">الاسم</TableHead>
-              <TableHead className="text-right font-bold text-slate-700">الفئة</TableHead>
-              <TableHead className="text-right font-bold text-slate-700">الموقع</TableHead>
-              <TableHead className="text-right font-bold text-slate-700">التواصل</TableHead>
-              <TableHead className="text-right font-bold text-slate-700">الحالة</TableHead>
-              {canEdit && <TableHead className="text-center font-bold text-slate-700">إجراء</TableHead>}
+              <TableHead className="font-bold text-slate-700">ID</TableHead>
+              <TableHead className="font-bold text-slate-700">{t("الاسم", "Name")}</TableHead>
+              <TableHead className="font-bold text-slate-700">{t("الفئة", "Category")}</TableHead>
+              <TableHead className="font-bold text-slate-700">{t("الموقع", "Location")}</TableHead>
+              <TableHead className="font-bold text-slate-700">{t("التواصل", "Contact")}</TableHead>
+              <TableHead className="font-bold text-slate-700">{t("الحالة", "Status")}</TableHead>
+              {canEdit && <TableHead className="text-center font-bold text-slate-700">{t("إجراء", "Action")}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -218,7 +221,7 @@ export function SuppliersTable() {
                     variant={s.active ? "default" : "secondary"}
                     className={s.active ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100" : ""}
                   >
-                    {s.active ? "نشط" : "غير نشط"}
+                    {s.active ? t("نشط", "Active") : t("غير نشط", "Inactive")}
                   </Badge>
                 </TableCell>
                 {canEdit && (
@@ -231,7 +234,7 @@ export function SuppliersTable() {
                       onClick={() => setConfirmSupplier(s)}
                       className={`text-xs ${s.active ? "text-red-500 hover:text-red-700" : "text-emerald-600 hover:text-emerald-700"}`}
                     >
-                      {s.active ? "إيقاف" : "تفعيل"}
+                      {s.active ? t("إيقاف", "Deactivate") : t("تفعيل", "Activate")}
                     </Button>
                   </TableCell>
                 )}

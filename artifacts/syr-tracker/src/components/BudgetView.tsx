@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
+import { useT } from "@/i18n/LanguageContext";
 import { DONORS } from "@/data/initialData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ interface NewLineForm {
 export function BudgetView() {
   const { state, updateBudgetLine, addBudgetLine, deleteBudgetLine } = useStore();
   const { hasPerm, user } = useAuth();
+  const t = useT();
   const { budgetLines, prs } = state;
 
   const canEdit = hasPerm("budget", "edit");
@@ -95,11 +97,11 @@ export function BudgetView() {
 
   const handleAddLine = () => {
     setNewLineError("");
-    if (!newLine.code.trim() || !newLine.desc.trim()) { setNewLineError("يرجى ملء الكود والوصف"); return; }
+    if (!newLine.code.trim() || !newLine.desc.trim()) { setNewLineError(t("يرجى ملء الكود والوصف", "Please fill in the code and description")); return; }
     const total = parseFloat(newLine.total);
-    if (isNaN(total) || total <= 0) { setNewLineError("أدخل قيمة إجمالية صحيحة"); return; }
+    if (isNaN(total) || total <= 0) { setNewLineError(t("أدخل قيمة إجمالية صحيحة", "Enter a valid total value")); return; }
     const dup = budgetLines.find(b => b.donor === newLine.donor && b.code === newLine.code.trim());
-    if (dup) { setNewLineError("هذا الكود موجود مسبقاً لنفس المانح"); return; }
+    if (dup) { setNewLineError(t("هذا الكود موجود مسبقاً لنفس المانح", "This code already exists for the same donor")); return; }
     addBudgetLine({
       donor: newLine.donor,
       code: newLine.code.trim(),
@@ -135,7 +137,7 @@ export function BudgetView() {
       <button
         onClick={() => startEdit(donor, code, field, value)}
         className="font-bold text-slate-700 hover:text-blue-700 hover:underline underline-offset-2 transition-colors cursor-pointer group inline-flex items-center gap-0.5"
-        title="انقر للتعديل"
+        title={t("انقر للتعديل", "Click to edit")}
       >
         ${value.toLocaleString()}
         <Pencil className="h-2.5 w-2.5 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -165,7 +167,7 @@ export function BudgetView() {
       <button
         onClick={() => startEdit(donor, code, "desc", value)}
         className="text-sm text-slate-600 leading-snug hover:text-blue-700 text-right w-full transition-colors group inline-flex items-center gap-1"
-        title="انقر للتعديل"
+        title={t("انقر للتعديل", "Click to edit")}
       >
         {value}
         <Pencil className="h-2.5 w-2.5 text-blue-400 opacity-0 group-hover:opacity-100 shrink-0" />
@@ -186,40 +188,40 @@ export function BudgetView() {
   }).filter(d => budgetLines.some(b => b.donor === d.name));
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">الميزانية</h2>
-          {canEdit && <p className="text-xs text-slate-400 mt-0.5">انقر على أي قيمة أو وصف لتعديله مباشرة</p>}
+          <h2 className="text-xl font-bold text-slate-800">{t("الميزانية", "Budget")}</h2>
+          {canEdit && <p className="text-xs text-slate-400 mt-0.5">{t("انقر على أي قيمة أو وصف لتعديله مباشرة", "Click any value or description to edit it directly")}</p>}
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <Button
             variant="outline" size="sm"
             onClick={() => void exportManagementReport(budgetLines, prs, DONORS)}
             className="gap-1.5 text-indigo-700 border-indigo-300 hover:bg-indigo-50"
-            title="تصدير تقرير تنفيذي شامل — ملخص + تفاصيل البنود + التجاوزات"
+            title={t("تصدير تقرير تنفيذي شامل — ملخص + تفاصيل البنود + التجاوزات", "Export comprehensive executive report")}
           >
             <BarChart3 className="h-4 w-4" />
-            تقرير الإدارة
+            {t("تقرير الإدارة", "Management Report")}
           </Button>
           <Button
             variant="outline" size="sm"
             onClick={() => void exportBudgetTemplate(DONORS, budgetLines)}
             className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
-            title="تحميل نموذج Excel فارغ — يتضمن ورقة مرجعية بأسماء الماندين الصحيحة"
+            title={t("تحميل نموذج Excel فارغ", "Download blank Excel template")}
           >
             <FileDown className="h-4 w-4" />
-            تحميل النموذج
+            {t("تحميل النموذج", "Download Template")}
           </Button>
           <Button
             variant="outline" size="sm"
             onClick={() => exportBudgetData(budgetLines, DONORS)}
             className="gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-            title="تصدير بنود الميزانية الحالية إلى Excel"
+            title={t("تصدير بنود الميزانية الحالية إلى Excel", "Export current budget lines to Excel")}
           >
             <Download className="h-4 w-4" />
-            تصدير Excel
+            {t("تصدير Excel", "Export Excel")}
           </Button>
           {canEdit && (
             <>
@@ -228,10 +230,10 @@ export function BudgetView() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={importing}
                 className="gap-1.5 text-purple-700 border-purple-300 hover:bg-purple-50"
-                title="استيراد بنود الميزانية من ملف Excel"
+                title={t("استيراد بنود الميزانية من ملف Excel", "Import budget lines from Excel")}
               >
                 <Upload className="h-4 w-4" />
-                {importing ? "جارٍ الاستيراد..." : "استيراد Excel"}
+                {importing ? t("جارٍ الاستيراد...", "Importing...") : t("استيراد Excel", "Import Excel")}
               </Button>
               <input
                 ref={fileInputRef}
@@ -242,7 +244,7 @@ export function BudgetView() {
               />
               <Button onClick={() => setAddingLine(true)} className="bg-slate-900 hover:bg-slate-800 gap-2 text-sm">
                 <Plus className="h-4 w-4" />
-                إضافة بند
+                {t("إضافة بند", "Add Line")}
               </Button>
             </>
           )}
@@ -264,22 +266,22 @@ export function BudgetView() {
             }
             <div className="flex-1 space-y-1">
               {importResult.added > 0 && (
-                <p className="text-emerald-800">✓ تمت إضافة <strong>{importResult.added}</strong> بند ميزانية بنجاح</p>
+                <p className="text-emerald-800">✓ {t("تمت إضافة", "Added")} <strong>{importResult.added}</strong> {t("بند ميزانية بنجاح", "budget line(s) successfully")}</p>
               )}
               {importResult.skipped > 0 && (
-                <p className="text-slate-600">⟳ تم تخطي <strong>{importResult.skipped}</strong> (موجود مسبقاً)</p>
+                <p className="text-slate-600">⟳ {t("تم تخطي", "Skipped")} <strong>{importResult.skipped}</strong> ({t("موجود مسبقاً", "already exists")})</p>
               )}
               {importResult.unknownDonors.length > 0 && (
                 <div className="bg-amber-100 border border-amber-300 rounded-md p-2.5 mt-1">
                   <p className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    أسماء ماندين غير معروفة — تم رفض بنودها:
+                    {t("أسماء ماندين غير معروفة — تم رفض بنودها:", "Unknown donor names — their lines were rejected:")}
                   </p>
                   {importResult.unknownDonors.map((d, i) => (
                     <p key={i} className="font-mono text-amber-800 text-xs">«{d}»</p>
                   ))}
                   <p className="text-xs text-amber-700 mt-1.5">
-                    الأسماء الصحيحة: <span className="font-mono font-bold">{donorNames.join(" | ")}</span>
+                    {t("الأسماء الصحيحة:", "Valid names:")} <span className="font-mono font-bold">{donorNames.join(" | ")}</span>
                   </p>
                 </div>
               )}
@@ -302,7 +304,7 @@ export function BudgetView() {
                 <p className="font-mono font-bold text-slate-800 text-sm mb-1">{d.name}</p>
                 <p className="text-2xl font-bold text-slate-700 font-mono">${d.total.toLocaleString()}</p>
                 <div className={`mt-2 text-xs font-bold px-2 py-0.5 rounded-full inline-block ${badge}`}>
-                  {d.usedPct}% مستخدم
+                  {d.usedPct}% {t("مستخدم", "used")}
                 </div>
               </CardContent>
             </Card>
@@ -339,12 +341,12 @@ export function BudgetView() {
                 </div>
                 <div className="flex items-center gap-3 text-sm font-mono">
                   <div className="text-right space-y-0.5">
-                    <p className="text-slate-400 text-xs">الإجمالي</p>
+                    <p className="text-slate-400 text-xs">{t("الإجمالي", "Total")}</p>
                     <p className="font-bold text-slate-800">${donorTotal.toLocaleString()}</p>
                   </div>
                   <div className={`text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 ${badge}`}>
                     <span className={`w-2 h-2 rounded-full ${dot}`} />
-                    {usedPct}% مستخدم
+                    {usedPct}% {t("مستخدم", "used")}
                   </div>
                 </div>
               </div>
@@ -354,9 +356,9 @@ export function BudgetView() {
                 <div className="bg-emerald-400 flex-1 rounded-l-full" />
               </div>
               <div className="flex justify-between text-xs text-slate-500 font-mono mt-1.5">
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> مصروف: ${totalSpent.toLocaleString()}</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> التزامات: ${committed.toLocaleString()}</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> متاح: ${available.toLocaleString()}</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" /> {t("مصروف", "Spent")}: ${totalSpent.toLocaleString()}</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> {t("التزامات", "Committed")}: ${committed.toLocaleString()}</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> {t("متاح", "Available")}: ${available.toLocaleString()}</span>
               </div>
             </CardHeader>
 
@@ -383,17 +385,17 @@ export function BudgetView() {
 
                         <div className="text-right font-mono text-xs space-y-1 shrink-0">
                           <div className="text-slate-400 flex items-center justify-end gap-1">
-                            الإجمالي:&nbsp;
+                            {t("الإجمالي", "Total")}:&nbsp;
                             <EditableNum donor={line.donor} code={line.code} field="total" value={line.total} />
                           </div>
-                          <div className="text-slate-400 flex items-center justify-end gap-1" title="مبالغ مصروفة خارج نظام الطلبات (مدفوعات مسبقة أو مباشرة)">
-                            مسبق/خارجي:&nbsp;
+                          <div className="text-slate-400 flex items-center justify-end gap-1" title={t("مبالغ مصروفة خارج نظام الطلبات (مدفوعات مسبقة أو مباشرة)", "Amounts spent outside the requests system (advance or direct payments)")}>
+                            {t("مسبق/خارجي", "Advance/External")}:&nbsp;
                             <EditableNum donor={line.donor} code={line.code} field="spent" value={line.spent} />
                           </div>
-                          {dSpent > 0 && <div className="text-red-500">طلبات مكتملة: ${dSpent.toLocaleString()}</div>}
-                          {comm > 0   && <div className="text-amber-600">التزامات: ${comm.toLocaleString()}</div>}
+                          {dSpent > 0 && <div className="text-red-500">{t("طلبات مكتملة", "Completed requests")}: ${dSpent.toLocaleString()}</div>}
+                          {comm > 0   && <div className="text-amber-600">{t("التزامات", "Committed")}: ${comm.toLocaleString()}</div>}
                           <div className={`font-bold ${lAvail < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                            متاح: ${lAvail.toLocaleString()}
+                            {t("متاح", "Available")}: ${lAvail.toLocaleString()}
                           </div>
                         </div>
 
@@ -401,7 +403,7 @@ export function BudgetView() {
                           <button
                             onClick={() => setConfirmDelete({ donor: line.donor, code: line.code })}
                             className="text-slate-300 hover:text-red-500 transition-colors mt-0.5 shrink-0"
-                            title="حذف هذا البند"
+                            title={t("حذف هذا البند", "Delete this line")}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -423,103 +425,110 @@ export function BudgetView() {
       })}
 
       {/* Legend */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg px-5 py-3 flex flex-wrap gap-5 text-xs text-slate-600" dir="rtl">
-        <span className="font-semibold text-slate-500 w-full">دليل الألوان:</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-500 inline-block shrink-0" /> <strong>مصروف:</strong> مبالغ مسبقة/خارجية + طلبات مكتملة ومدفوعة (المرحلة 6)</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-400 inline-block shrink-0" /> <strong>التزامات:</strong> طلبات نشطة لم تُدفع بعد (المراحل 1–5)</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-400 inline-block shrink-0" /> <strong>متاح:</strong> الرصيد المتبقي = الإجمالي − المصروف − الالتزامات</span>
-        <span className="flex items-center gap-1.5 text-slate-400"><strong>مسبق/خارجي:</strong> مدفوعات تمت خارج نظام الطلبات (ادخلها يدوياً)</span>
+      <div className="bg-slate-50 border border-slate-200 rounded-lg px-5 py-3 flex flex-wrap gap-5 text-xs text-slate-600">
+        <span className="font-semibold text-slate-500 w-full">{t("دليل الألوان:", "Color guide:")}</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-red-500 inline-block shrink-0" /> <strong>{t("مصروف:", "Spent:")}</strong> {t("مبالغ مسبقة/خارجية + طلبات مكتملة ومدفوعة (المرحلة 6)", "Advance/external amounts + completed & paid requests (stage 6)")}</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-amber-400 inline-block shrink-0" /> <strong>{t("التزامات:", "Committed:")}</strong> {t("طلبات نشطة لم تُدفع بعد (المراحل 1–5)", "Active requests not yet paid (stages 1–5)")}</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-emerald-400 inline-block shrink-0" /> <strong>{t("متاح:", "Available:")}</strong> {t("الرصيد المتبقي = الإجمالي − المصروف − الالتزامات", "Remaining balance = Total − Spent − Committed")}</span>
+        <span className="flex items-center gap-1.5 text-slate-400"><strong>{t("مسبق/خارجي:", "Advance/External:")}</strong> {t("مدفوعات تمت خارج نظام الطلبات (ادخلها يدوياً)", "Payments made outside the requests system (enter manually)")}</span>
       </div>
 
       {/* Add budget line dialog */}
       {addingLine && (
         <Dialog open onOpenChange={() => setAddingLine(false)}>
-          <DialogContent className="max-w-md" dir="rtl">
+          <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>إضافة بند ميزانية جديد</DialogTitle>
-              <DialogDescription>أضف بند ميزانية جديد لأحد المانحين</DialogDescription>
+              <DialogTitle>{t("إضافة بند ميزانية جديد", "Add New Budget Line")}</DialogTitle>
+              <DialogDescription>{t("أضف بند ميزانية جديد لأحد المانحين", "Add a new budget line for a donor")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 mt-2">
               <div className="space-y-1">
-                <Label>المانح</Label>
+                <Label>{t("المانح", "Donor")}</Label>
                 <Select value={newLine.donor} onValueChange={v => setNewLine(p => ({ ...p, donor: v }))}>
-                  <SelectTrigger dir="rtl"><SelectValue /></SelectTrigger>
-                  <SelectContent dir="rtl">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
                     {DONORS.map(d => <SelectItem key={d.name} value={d.name}>{d.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>كود البند</Label>
+                <Label>{t("كود البند", "Line Code")}</Label>
                 <Input
                   value={newLine.code}
-                  onChange={e => setNewLine(p => ({ ...p, code: e.target.value }))}
-                  placeholder="مثال: B.1.3"
+                  onChange={e => setNewLine(p => ({ ...p, code: e.target.value.toUpperCase() }))}
+                  placeholder={t("مثال: PHC-01", "e.g. PHC-01")}
                   dir="ltr"
+                  className="font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <Label>الوصف</Label>
+                <Label>{t("وصف البند", "Line Description")}</Label>
                 <Input
                   value={newLine.desc}
                   onChange={e => setNewLine(p => ({ ...p, desc: e.target.value }))}
-                  placeholder="وصف البند"
-                  className="text-right"
+                  placeholder={t("وصف مختصر للبند", "Brief description of the line")}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>الميزانية الإجمالية (USD)</Label>
+                  <Label>{t("الإجمالي ($)", "Total ($)")}</Label>
                   <Input
                     type="number"
                     min={0}
                     value={newLine.total}
                     onChange={e => setNewLine(p => ({ ...p, total: e.target.value }))}
                     placeholder="0"
+                    className="font-mono"
                     dir="ltr"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>مصروف مسبق/خارجي (USD)</Label>
-                  <p className="text-xs text-slate-400">مبالغ مدفوعة خارج نظام الطلبات</p>
+                  <Label>{t("مصروف مسبقاً ($)", "Pre-spent ($)")}</Label>
                   <Input
                     type="number"
                     min={0}
                     value={newLine.spent}
                     onChange={e => setNewLine(p => ({ ...p, spent: e.target.value }))}
                     placeholder="0"
+                    className="font-mono"
                     dir="ltr"
                   />
                 </div>
               </div>
-              {newLineError && <p className="text-sm text-red-600 text-right">{newLineError}</p>}
+              {newLineError && <p className="text-sm text-red-600">{newLineError}</p>}
               <div className="flex gap-2 justify-end pt-1">
-                <Button variant="outline" onClick={() => setAddingLine(false)}>إلغاء</Button>
-                <Button onClick={handleAddLine} className="bg-slate-900 hover:bg-slate-800">إضافة</Button>
+                <Button variant="outline" onClick={() => setAddingLine(false)}>{t("إلغاء", "Cancel")}</Button>
+                <Button onClick={handleAddLine} className="bg-slate-900 hover:bg-slate-800">{t("إضافة البند", "Add Line")}</Button>
               </div>
             </div>
           </DialogContent>
         </Dialog>
       )}
 
-      {/* Confirm delete dialog */}
+      {/* Confirm delete */}
       {confirmDelete && (
         <Dialog open onOpenChange={() => setConfirmDelete(null)}>
-          <DialogContent className="max-w-sm" dir="rtl">
+          <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle>تأكيد الحذف</DialogTitle>
-              <DialogDescription>حذف بند الميزانية نهائياً من قاعدة البيانات</DialogDescription>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-red-500" />
+                {t("حذف البند", "Delete Line")}
+              </DialogTitle>
+              <DialogDescription>
+                {t(`هل أنت متأكد من حذف البند "${confirmDelete.code}" للمانح "${confirmDelete.donor}"؟ لا يمكن التراجع.`,
+                   `Are you sure you want to delete line "${confirmDelete.code}" for donor "${confirmDelete.donor}"? This cannot be undone.`)}
+              </DialogDescription>
             </DialogHeader>
-            <p className="text-sm text-slate-600 mt-2">
-              هل تريد حذف بند <strong className="font-mono">{confirmDelete.code}</strong> من مانح <strong>{confirmDelete.donor}</strong>؟ لا يمكن التراجع عن هذا الإجراء.
-            </p>
-            <div className="flex gap-2 justify-end mt-4">
-              <Button variant="outline" onClick={() => setConfirmDelete(null)}>إلغاء</Button>
+            <div className="flex gap-2 justify-end mt-2">
+              <Button variant="outline" onClick={() => setConfirmDelete(null)}>{t("إلغاء", "Cancel")}</Button>
               <Button
-                variant="destructive"
-                onClick={() => { deleteBudgetLine(confirmDelete.donor, confirmDelete.code); setConfirmDelete(null); }}
+                className="bg-red-600 hover:bg-red-700"
+                onClick={() => {
+                  deleteBudgetLine(confirmDelete.donor, confirmDelete.code);
+                  setConfirmDelete(null);
+                }}
               >
-                حذف
+                {t("حذف", "Delete")}
               </Button>
             </div>
           </DialogContent>

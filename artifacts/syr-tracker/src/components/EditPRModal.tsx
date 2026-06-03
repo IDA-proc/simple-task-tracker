@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PR, Supplier, loadDeptStaff, loadProcStatuses, loadFinStatuses, loadProcThresholds } from "@/data/initialData";
+import { useT } from "@/i18n/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,21 +58,23 @@ function StaffSelect({
   value,
   options,
   onChange,
+  placeholder,
 }: {
   label: string;
   value: string | undefined;
   options: string[];
   onChange: (v: string) => void;
+  placeholder: string;
 }) {
   return (
     <div className="space-y-1.5">
       <Label className="text-xs">{label}</Label>
       <Select value={value || ""} onValueChange={onChange}>
-        <SelectTrigger dir="rtl">
-          <SelectValue placeholder="اختر الموظف المسؤول" />
+        <SelectTrigger>
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent dir="rtl">
-          <SelectItem value="_none">— بدون —</SelectItem>
+        <SelectContent>
+          <SelectItem value="_none">— {placeholder} —</SelectItem>
           {options.map(name => (
             <SelectItem key={name} value={name}>{name}</SelectItem>
           ))}
@@ -83,6 +86,7 @@ function StaffSelect({
 
 export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: EditPRModalProps) {
   const [formData, setFormData] = useState<Partial<PR>>({ ...pr });
+  const t = useT();
   const staff          = loadDeptStaff();
   const PROC_STATUSES  = loadProcStatuses();
   const FIN_STATUSES   = loadFinStatuses();
@@ -120,25 +124,25 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" dir="rtl">
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold">
-            تحديث الطلب{" "}
+            {t("تحديث الطلب", "Update Request")}{" "}
             <span className="font-mono text-blue-600 text-base">{pr.id}</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm grid grid-cols-2 gap-x-6 gap-y-1.5 mb-2">
-          <div className="text-slate-500">المانح: <span className="text-slate-800 font-semibold">{pr.donor}</span></div>
-          <div className="text-slate-500">البند: <span className="text-slate-800 font-mono font-semibold">{pr.code}</span></div>
-          <div className="text-slate-500">الموقع: <span className="text-slate-800">{pr.center}</span></div>
-          <div className="text-slate-500">مقدم الطلب: <span className="text-slate-800">{pr.requestor}</span></div>
+          <div className="text-slate-500">{t("المانح", "Donor")}: <span className="text-slate-800 font-semibold">{pr.donor}</span></div>
+          <div className="text-slate-500">{t("البند", "Line")}: <span className="text-slate-800 font-mono font-semibold">{pr.code}</span></div>
+          <div className="text-slate-500">{t("الموقع", "Location")}: <span className="text-slate-800">{pr.center}</span></div>
+          <div className="text-slate-500">{t("مقدم الطلب", "Requestor")}: <span className="text-slate-800">{pr.requestor}</span></div>
           <div className="col-span-2 text-slate-500">
-            الوصف: <span className="text-slate-800">{pr.desc}</span>
+            {t("الوصف", "Description")}: <span className="text-slate-800">{pr.desc}</span>
           </div>
           <div className="col-span-2 flex items-center gap-1.5 text-xs text-blue-700 bg-blue-50 rounded px-2 py-1.5 border border-blue-100 mt-1">
             <Info className="h-3.5 w-3.5 shrink-0" />
-            تحديد تاريخ الدفع يُنهي الطلب (مرحلة 6) ويُحدّث الميزانية تلقائياً
+            {t("تحديد تاريخ الدفع يُنهي الطلب (مرحلة 6) ويُحدّث الميزانية تلقائياً", "Setting the payment date closes the request (stage 6) and auto-updates the budget")}
           </div>
         </div>
 
@@ -147,28 +151,29 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
           {/* ── Programs ── */}
           {showPrograms && pr.stage === 1 && (
             <div className={`border ${ROLE_SECTION_COLORS.Programs.border} rounded-lg p-4`}>
-              <SectionHeader title="بيانات البرامج" role="Programs" />
+              <SectionHeader title={t("بيانات البرامج", "Programs Data")} role="Programs" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">مقدم الطلب</Label>
+                  <Label className="text-xs">{t("مقدم الطلب", "Requestor")}</Label>
                   <Input value={formData.requestor || ""} onChange={e => handle("requestor", e.target.value)} />
                 </div>
                 <StaffSelect
-                  label="الموظف المسؤول — البرامج"
+                  label={t("الموظف المسؤول — البرامج", "Responsible Staff — Programs")}
                   value={formData.personPrograms}
                   options={staff.programs}
                   onChange={v => handle("personPrograms", v === "_none" ? "" : v)}
+                  placeholder={t("اختر الموظف", "Select staff")}
                 />
                 <div className="space-y-1.5">
-                  <Label className="text-xs">التكلفة التقديرية ($)</Label>
+                  <Label className="text-xs">{t("التكلفة التقديرية ($)", "Estimated Cost ($)")}</Label>
                   <Input type="number" value={formData.estCost || ""} onChange={e => handle("estCost", Number(e.target.value))} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">تاريخ التسليم المطلوب</Label>
+                  <Label className="text-xs">{t("تاريخ التسليم المطلوب", "Required Delivery Date")}</Label>
                   <Input type="date" value={toDateInputValue(formData.reqDelivery)} onChange={e => handle("reqDelivery", e.target.value)} />
                 </div>
                 <div className="space-y-1.5 col-span-2">
-                  <Label className="text-xs">الوصف</Label>
+                  <Label className="text-xs">{t("الوصف", "Description")}</Label>
                   <Textarea rows={2} value={formData.desc || ""} onChange={e => handle("desc", e.target.value)} />
                 </div>
               </div>
@@ -178,61 +183,62 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
           {/* ── Procurement ── */}
           {showProcurement && (
             <div className={`border ${ROLE_SECTION_COLORS.Procurement.border} rounded-lg p-4`}>
-              <SectionHeader title="بيانات المشتريات" role="Procurement" />
+              <SectionHeader title={t("بيانات المشتريات", "Procurement Data")} role="Procurement" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ استلام الطلب
-                    <FieldHint text="التاريخ الذي تلقّى فيه قسم المشتريات طلب الشراء رسمياً من البرامج — ينقل الطلب إلى مرحلة المشتريات" />
+                    {t("تاريخ استلام الطلب", "PR Received Date")}
+                    <FieldHint text={t("التاريخ الذي تلقّى فيه قسم المشتريات طلب الشراء رسمياً من البرامج — ينقل الطلب إلى مرحلة المشتريات", "Date procurement received the PR from programs — moves to procurement stage")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.prReceived)} onChange={e => handle("prReceived", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ إعداد CBA / PO
-                    <FieldHint text="مقارنة العروض (Cost Benefit Analysis) وإعداد أمر الشراء (Purchase Order) — ينقل الطلب إلى مرحلة التفاوض" />
+                    {t("تاريخ إعداد CBA / PO", "CBA / PO Prepared Date")}
+                    <FieldHint text={t("مقارنة العروض (Cost Benefit Analysis) وإعداد أمر الشراء (Purchase Order) — ينقل الطلب إلى مرحلة التفاوض", "Cost Benefit Analysis & Purchase Order preparation — moves to negotiation stage")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.cbaPO)} onChange={e => handle("cbaPO", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ اعتماد CBA
-                    <FieldHint text="تاريخ موافقة الإدارة على مقارنة العروض ومنح أمر الشراء للمورد المختار" />
+                    {t("تاريخ اعتماد CBA", "CBA Approval Date")}
+                    <FieldHint text={t("تاريخ موافقة الإدارة على مقارنة العروض ومنح أمر الشراء للمورد المختار", "Management approval date for CBA and awarding PO to selected supplier")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.cbaOK)} onChange={e => handle("cbaOK", e.target.value)} />
                 </div>
                 <StaffSelect
-                  label="الموظف المسؤول — المشتريات"
+                  label={t("الموظف المسؤول — المشتريات", "Responsible Staff — Procurement")}
                   value={formData.personProcurement}
                   options={staff.procurement}
                   onChange={v => handle("personProcurement", v === "_none" ? "" : v)}
+                  placeholder={t("اختر الموظف", "Select staff")}
                 />
                 <div className="space-y-1.5 col-span-2">
-                  <Label className="text-xs font-semibold text-orange-700">عتبة الشراء</Label>
+                  <Label className="text-xs font-semibold text-orange-700">{t("عتبة الشراء", "Procurement Threshold")}</Label>
                   <Select value={formData.procurementMethod || ""} onValueChange={v => handle("procurementMethod", v === "_none" ? "" : v)}>
-                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر عتبة الشراء" /></SelectTrigger>
-                    <SelectContent dir="rtl">
-                      <SelectItem value="_none">— بدون —</SelectItem>
-                      {THRESHOLDS.map(t => (
-                        <SelectItem key={t.id} value={t.name}>
-                          <span className="font-semibold">{t.name}</span>
-                          {!t.isEmergency && (
+                    <SelectTrigger><SelectValue placeholder={t("اختر عتبة الشراء", "Select threshold")} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_none">— {t("بدون", "None")} —</SelectItem>
+                      {THRESHOLDS.map(thresh => (
+                        <SelectItem key={thresh.id} value={thresh.name}>
+                          <span className="font-semibold">{thresh.name}</span>
+                          {!thresh.isEmergency && (
                             <span className="text-xs text-slate-500 mr-2">
-                              ${t.minAmount.toLocaleString()}{t.maxAmount != null ? ` — $${t.maxAmount.toLocaleString()}` : "+"}
+                              ${thresh.minAmount.toLocaleString()}{thresh.maxAmount != null ? ` — $${thresh.maxAmount.toLocaleString()}` : "+"}
                             </span>
                           )}
-                          {t.isEmergency && <span className="text-xs text-rose-500 mr-2">طوارئ — أي مبلغ</span>}
+                          {thresh.isEmergency && <span className="text-xs text-rose-500 mr-2">{t("طوارئ — أي مبلغ", "Emergency — any amount")}</span>}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">المورد</Label>
+                  <Label className="text-xs">{t("المورد", "Supplier")}</Label>
                   <Select value={formData.supplier || ""} onValueChange={v => handle("supplier", v)}>
-                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر المورد" /></SelectTrigger>
-                    <SelectContent dir="rtl">
-                      <SelectItem value="_none">— بدون —</SelectItem>
+                    <SelectTrigger><SelectValue placeholder={t("اختر المورد", "Select supplier")} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_none">— {t("بدون", "None")} —</SelectItem>
                       {suppliers.filter(s => s.active).map(s => (
                         <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>
                       ))}
@@ -240,24 +246,24 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">التكلفة الفعلية ($)</Label>
+                  <Label className="text-xs">{t("التكلفة الفعلية ($)", "Actual Cost ($)")}</Label>
                   <Input type="number" value={formData.costUSD || ""} onChange={e => handle("costUSD", Number(e.target.value))} className="font-mono" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">حالة المشتريات</Label>
+                  <Label className="text-xs">{t("حالة المشتريات", "Procurement Status")}</Label>
                   <Select value={formData.procSt || ""} onValueChange={v => handle("procSt", v)}>
-                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
-                    <SelectContent dir="rtl">
+                    <SelectTrigger><SelectValue placeholder={t("اختر الحالة", "Select status")} /></SelectTrigger>
+                    <SelectContent>
                       {PROC_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">حالة الملف المالي</Label>
+                  <Label className="text-xs">{t("حالة الملف المالي", "Financial File Status")}</Label>
                   <Select value={formData.finSt || ""} onValueChange={v => handle("finSt", v)}>
-                    <SelectTrigger dir="rtl"><SelectValue placeholder="اختر الحالة" /></SelectTrigger>
-                    <SelectContent dir="rtl">
-                      <SelectItem value="_none">— بدون —</SelectItem>
+                    <SelectTrigger><SelectValue placeholder={t("اختر الحالة", "Select status")} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_none">— {t("بدون", "None")} —</SelectItem>
                       {FIN_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -269,27 +275,28 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
           {/* ── Logistics ── */}
           {showLogistics && (
             <div className={`border ${ROLE_SECTION_COLORS.Logistics.border} rounded-lg p-4`}>
-              <SectionHeader title="بيانات اللوجستيك" role="Logistics" />
+              <SectionHeader title={t("بيانات اللوجستيك", "Logistics Data")} role="Logistics" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ التسليم المتفق عليه
-                    <FieldHint text="التاريخ المحدد مع المورد لتسليم البضاعة — ينقل الطلب إلى مرحلة الاستلام" />
+                    {t("تاريخ التسليم المتفق عليه", "Agreed Delivery Date")}
+                    <FieldHint text={t("التاريخ المحدد مع المورد لتسليم البضاعة — ينقل الطلب إلى مرحلة الاستلام", "Date agreed with supplier for delivery — moves to receipt stage")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.agreedDel)} onChange={e => handle("agreedDel", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ الاستلام الفعلي
-                    <FieldHint text="تاريخ استلام البضاعة فعلياً في الموقع — ينقل الطلب إلى مرحلة الدفع" />
+                    {t("تاريخ الاستلام الفعلي", "Actual Receipt Date")}
+                    <FieldHint text={t("تاريخ استلام البضاعة فعلياً في الموقع — ينقل الطلب إلى مرحلة الدفع", "Date goods were actually received at site — moves to payment stage")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.actualDel)} onChange={e => handle("actualDel", e.target.value)} />
                 </div>
                 <StaffSelect
-                  label="الموظف المسؤول — اللوجستيك"
+                  label={t("الموظف المسؤول — اللوجستيك", "Responsible Staff — Logistics")}
                   value={formData.personLogistics}
                   options={staff.logistics}
                   onChange={v => handle("personLogistics", v === "_none" ? "" : v)}
+                  placeholder={t("اختر الموظف", "Select staff")}
                 />
               </div>
             </div>
@@ -298,30 +305,31 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
           {/* ── Finance ── */}
           {showFinance && (
             <div className={`border ${ROLE_SECTION_COLORS.Finance.border} rounded-lg p-4`}>
-              <SectionHeader title="بيانات المالية" role="Finance" />
+              <SectionHeader title={t("بيانات المالية", "Finance Data")} role="Finance" />
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ تسليم الملف للمالية
-                    <FieldHint text="تاريخ إرسال ملف الدفع من المشتريات إلى قسم المالية — ينقل الطلب إلى مرحلة المالية" />
+                    {t("تاريخ تسليم الملف للمالية", "File Sent to Finance Date")}
+                    <FieldHint text={t("تاريخ إرسال ملف الدفع من المشتريات إلى قسم المالية — ينقل الطلب إلى مرحلة المالية", "Date payment file was sent from procurement to finance — moves to finance stage")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.finFileDate)} onChange={e => handle("finFileDate", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    تاريخ استلام المالية للملف
-                    <FieldHint text="تأكيد استلام قسم المالية للملف وبدء معالجة طلب الدفع" />
+                    {t("تاريخ استلام المالية للملف", "Finance File Received Date")}
+                    <FieldHint text={t("تأكيد استلام قسم المالية للملف وبدء معالجة طلب الدفع", "Finance department's confirmation of receipt and start of payment processing")} />
                   </Label>
                   <Input type="date" value={toDateInputValue(formData.finRec)} onChange={e => handle("finRec", e.target.value)} />
                 </div>
                 <StaffSelect
-                  label="الموظف المسؤول — المالية"
+                  label={t("الموظف المسؤول — المالية", "Responsible Staff — Finance")}
                   value={formData.personFinance}
                   options={staff.finance}
                   onChange={v => handle("personFinance", v === "_none" ? "" : v)}
+                  placeholder={t("اختر الموظف", "Select staff")}
                 />
                 <div className="space-y-1.5 col-span-2">
-                  <Label className="text-xs font-semibold text-purple-700">تاريخ الدفع — يُغلق الطلب ويُحدّث الميزانية</Label>
+                  <Label className="text-xs font-semibold text-purple-700">{t("تاريخ الدفع — يُغلق الطلب ويُحدّث الميزانية", "Payment Date — closes request and updates budget")}</Label>
                   <Input type="date" value={toDateInputValue(formData.payDate)} onChange={e => handle("payDate", e.target.value)} className="border-purple-200 focus:border-purple-400 font-mono" />
                 </div>
               </div>
@@ -329,8 +337,8 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
           )}
 
           <DialogFooter className="gap-2 sm:justify-start pt-2">
-            <Button type="submit" data-testid="btn-save-edit-pr">حفظ التغييرات</Button>
-            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-edit-pr">إلغاء</Button>
+            <Button type="submit" data-testid="btn-save-edit-pr">{t("حفظ التغييرات", "Save Changes")}</Button>
+            <Button type="button" variant="outline" onClick={onClose} data-testid="btn-cancel-edit-pr">{t("إلغاء", "Cancel")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

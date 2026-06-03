@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef } from "react";
 import { useStore, useAuth } from "@/data/store";
+import { useT } from "@/i18n/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { PRsTable, BudgetOverrunInfo } from "./PRsTable";
 import { PRForm } from "./PRForm";
@@ -54,19 +55,13 @@ const PR_STAGE_FILTER: Record<string, (stage: number) => boolean> = {
   finance:     s => s >= 4,
 };
 
-const TAB_LABELS: Record<string, string> = {
-  requests:    "الطلبات",
-  procurement: "طلبات المشتريات",
-  logistics:   "جدول التسليم",
-  finance:     "الملفات المالية",
-};
-
 function NoAccess() {
+  const t = useT();
   return (
     <div className="flex flex-col items-center justify-center py-32 text-slate-400 gap-4">
       <Lock className="h-12 w-12 text-slate-300" />
-      <p className="text-lg font-medium">ليس لديك صلاحية للوصول إلى هذه الصفحة</p>
-      <p className="text-sm text-slate-400">تواصل مع مدير النظام لمنحك الصلاحية المطلوبة</p>
+      <p className="text-lg font-medium">{t("ليس لديك صلاحية للوصول إلى هذه الصفحة", "You don't have permission to access this page")}</p>
+      <p className="text-sm text-slate-400">{t("تواصل مع مدير النظام لمنحك الصلاحية المطلوبة", "Contact the system administrator to get the required permission")}</p>
     </div>
   );
 }
@@ -74,6 +69,7 @@ function NoAccess() {
 export function MainContent({ activeTab }: { activeTab: string }) {
   const { state, addPR, updatePR, addChangelog, addPRHistory } = useStore();
   const { user, hasPerm } = useAuth();
+  const t = useT();
 
   const [isPRFormOpen, setIsPRFormOpen] = useState(false);
   const [editingPR, setEditingPR]       = useState<PR | null>(null);
@@ -85,9 +81,15 @@ export function MainContent({ activeTab }: { activeTab: string }) {
 
   const role = user?.role || "";
 
+  const TAB_LABELS: Record<string, string> = {
+    requests:    t("الطلبات", "Requests"),
+    procurement: t("طلبات المشتريات", "Procurement Requests"),
+    logistics:   t("جدول التسليم", "Delivery Schedule"),
+    finance:     t("الملفات المالية", "Financial Files"),
+  };
+
   const stageFilter = PR_STAGE_FILTER[activeTab];
   const displayPRs = useMemo(() => {
-    // Exclude draft/pending PRs from all operational tabs — they belong in the issuance tab
     const withoutIssuanceDrafts = state.prs.filter(
       p => p.issuanceStatus !== 'draft' && p.issuanceStatus !== 'pending_signatures'
     );
@@ -95,11 +97,9 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     return withoutIssuanceDrafts.filter(p => stageFilter(p.stage));
   }, [state.prs, activeTab]);
 
-  // Compute budget overrun: only count PRs that are actually committed (not drafts)
   const budgetOverrun = useMemo(() => {
     const committed: Record<string, number> = {};
     for (const pr of state.prs) {
-      // Exclude drafts and PRs pending signatures — they aren't committed yet
       if (pr.issuanceStatus === 'draft' || pr.issuanceStatus === 'pending_signatures') continue;
       const key = `${pr.donor}||${pr.code}`;
       committed[key] = (committed[key] ?? 0) + pr.estCost;
@@ -159,7 +159,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const now = nowTimestamp();
     const newPR: PR = {
       ...cleanData, id, stage: 1,
-      // Direct-path PRs are immediately "submitted" — no signature chain required
       issuanceStatus: 'submitted',
       createdBy:  user?.id,
       submittedAt: now,
@@ -187,7 +186,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     const pr = state.prs.find(p => p.id === id);
     updatePR(id, updates);
 
-    // ── Per-field audit trail ──────────────────────────────────────────────────
     const stageRules = loadStageRules();
     const stageLabel = (s: number) => stageRules.find(r => r.stage === s)?.label ?? `مرحلة ${s}`;
     type FieldDef = { label: string; fmt?: (v: string) => string };
@@ -278,7 +276,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
       const pageKey = activeTab;
       if (!hasPerm(pageKey)) return <NoAccess />;
 
-      // Management is always read-only
       const canEdit = role !== "Management" && hasPerm(pageKey, "edit");
       const canCreate = (role === "Programs" || role === "Admin") && activeTab === "requests";
 
@@ -287,7 +284,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
           <div className="flex items-center justify-between mb-2 flex-wrap gap-3">
             <div>
               <h2 className="text-xl font-bold text-slate-800">{TAB_LABELS[activeTab] || activeTab}</h2>
-              <p className="text-xs text-slate-400 mt-0.5">{displayPRs.length} طلب</p>
+              <p className="text-xs text-slate-400 mt-0.5">{displayPRs.length} {t("طلب", "requests")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {/* View toggle */}
@@ -295,22 +292,21 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                 <button
                   onClick={() => setViewMode("table")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === "table" ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700"}`}
-                  title="عرض جدول"
+                  title={t("عرض جدول", "Table view")}
                 >
                   <Table2 className="h-3.5 w-3.5" />
-                  جدول
+                  {t("جدول", "Table")}
                 </button>
                 <button
                   onClick={() => setViewMode("kanban")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${viewMode === "kanban" ? "bg-white shadow-sm text-slate-800" : "text-slate-500 hover:text-slate-700"}`}
-                  title="عرض Kanban"
+                  title={t("عرض Kanban", "Kanban view")}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
-                  لوحة
+                  {t("لوحة", "Board")}
                 </button>
               </div>
 
-              {/* Excel import — Programs & Admin only, requests tab only */}
               {canCreate && (
                 <>
                   <Button
@@ -321,10 +317,10 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                       state.locations,
                     )}
                     className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50"
-                    title="تحميل نموذج Excel — يتضمن ورقة مرجعية ببنود الميزانية والمواقع الصحيحة"
+                    title={t("تحميل نموذج Excel — يتضمن ورقة مرجعية ببنود الميزانية والمواقع الصحيحة", "Download Excel template — includes reference sheet with budget lines and locations")}
                   >
                     <FileDown className="h-4 w-4" />
-                    تحميل النموذج
+                    {t("تحميل النموذج", "Download Template")}
                   </Button>
                   <Button
                     variant="outline"
@@ -332,10 +328,10 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                     onClick={() => prFileInputRef.current?.click()}
                     disabled={importingPR}
                     className="gap-1.5 text-blue-700 border-blue-300 hover:bg-blue-50"
-                    title="استيراد طلبات من ملف Excel — يتحقق من تطابق الميزانية تلقائياً"
+                    title={t("استيراد طلبات من ملف Excel — يتحقق من تطابق الميزانية تلقائياً", "Import requests from Excel — auto-validates budget lines")}
                   >
                     <Upload className="h-4 w-4" />
-                    {importingPR ? "جارٍ الاستيراد..." : "استيراد Excel"}
+                    {importingPR ? t("جارٍ الاستيراد...", "Importing...") : t("استيراد Excel", "Import Excel")}
                   </Button>
                   <input
                     ref={prFileInputRef}
@@ -350,7 +346,7 @@ export function MainContent({ activeTab }: { activeTab: string }) {
               {canCreate && (
                 <Button onClick={() => setIsPRFormOpen(true)} className="bg-blue-600 hover:bg-blue-700 gap-2">
                   <Plus className="h-4 w-4" />
-                  طلب جديد
+                  {t("طلب جديد", "New Request")}
                 </Button>
               )}
             </div>
@@ -372,21 +368,21 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                 }
                 <div className="flex-1 space-y-1">
                   {prImportResult.added > 0 && (
-                    <p className="text-emerald-800">✓ تمت إضافة <strong>{prImportResult.added}</strong> طلب شراء بنجاح (مرحلة 1)</p>
+                    <p className="text-emerald-800">✓ {t("تمت إضافة", "Added")} <strong>{prImportResult.added}</strong> {t("طلب شراء بنجاح (مرحلة 1)", "purchase request(s) successfully (stage 1)")}</p>
                   )}
                   {prImportResult.skipped > 0 && (
-                    <p className="text-slate-600">⟳ تم تخطي <strong>{prImportResult.skipped}</strong> (مكرر)</p>
+                    <p className="text-slate-600">⟳ {t("تم تخطي", "Skipped")} <strong>{prImportResult.skipped}</strong> ({t("مكرر", "duplicate")})</p>
                   )}
                   {prImportResult.invalidBudgetLines.length > 0 && (
                     <div className="bg-amber-100 border border-amber-300 rounded-md p-2.5 mt-1">
                       <p className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
                         <AlertTriangle className="h-3.5 w-3.5" />
-                        بنود ميزانية غير مطابقة — تم رفض طلباتها:
+                        {t("بنود ميزانية غير مطابقة — تم رفض طلباتها:", "Unmatched budget lines — requests rejected:")}
                       </p>
                       {prImportResult.invalidBudgetLines.map((b, i) => (
                         <p key={i} className="font-mono text-amber-800 text-xs">«{b}»</p>
                       ))}
-                      <p className="text-xs text-amber-700 mt-1.5">افتح ورقة «مرجع — بنود الميزانية» في الملف المُنزَّل للاطلاع على القيم الصحيحة</p>
+                      <p className="text-xs text-amber-700 mt-1.5">{t("افتح ورقة «مرجع — بنود الميزانية» في الملف المُنزَّل للاطلاع على القيم الصحيحة", "Open the 'Budget Lines Reference' sheet in the downloaded file for correct values")}</p>
                     </div>
                   )}
                   {prImportResult.errors
@@ -458,7 +454,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
                   to:    text,
                 };
                 addPRHistory(viewingPR.id, entry);
-                // update local state so comment appears immediately without closing
                 setViewingPR(prev => prev
                   ? { ...prev, history: [...(prev.history ?? []), entry] }
                   : prev
@@ -471,6 +466,6 @@ export function MainContent({ activeTab }: { activeTab: string }) {
     }
 
     default:
-      return <div className="text-slate-400 text-center py-20">الصفحة غير موجودة</div>;
+      return <div className="text-slate-400 text-center py-20">{t("الصفحة غير موجودة", "Page not found")}</div>;
   }
 }
