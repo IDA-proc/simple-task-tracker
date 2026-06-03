@@ -4,7 +4,7 @@ import Shell from "@/components/Shell";
 import { MainContent } from "@/components/MainContent";
 import { useAuth, useStore } from "@/data/store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "@/components/ui/toaster";
+import { Toaster } from "@/components/ui/sonner";
 import { LanguageProvider, useLang } from "@/i18n/LanguageContext";
 
 const queryClient = new QueryClient();
@@ -49,10 +49,10 @@ function AppInner() {
         <Login />
       ) : (
         <Shell activeTab={activeTab} onTabChange={setActiveTab}>
-          <MainContent activeTab={activeTab} />
+          <MainContent activeTab={activeTab} onTabChange={setActiveTab} />
         </Shell>
       )}
-      <Toaster />
+      <Toaster position="bottom-center" richColors closeButton dir={document.documentElement.dir as "rtl" | "ltr"} />
     </>
   );
 }

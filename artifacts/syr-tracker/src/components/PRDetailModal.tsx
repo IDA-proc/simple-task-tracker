@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useLang, useT } from "@/i18n/LanguageContext";
 import { PR, PRHistoryEntry, Supplier, loadStageRules, loadProcThresholds } from "@/data/initialData";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine, XCircle } from "lucide-react";
 import { printPR } from "@/utils/printPR";
 import { formatDate } from "@/utils/formatDate";
 
@@ -68,8 +69,10 @@ function SignatoryChain({ methodName }: { methodName: string }) {
 interface Props {
   pr: PR;
   suppliers: Supplier[];
+  userRole?: string;
   onClose: () => void;
   onAddComment?: (text: string) => void;
+  onReject?: (reason: string) => void;
 }
 
 function Field({ label, value, mono }: { label: string; value?: string | number; mono?: boolean }) {
@@ -164,7 +167,7 @@ function HistoryTimeline({ history }: { history: PRHistoryEntry[] }) {
   );
 }
 
-export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
+export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, onReject }: Props) {
   const t = useT();
   const { isEn } = useLang();
   const stageRules = loadStageRules();
@@ -173,10 +176,21 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
   const stageRule  = stageRules.find(r => r.stage === pr.stage);
   const supplier   = suppliers.find(s => s.name === pr.supplier);
   const isOverdue  = pr.stage < maxStage && !pr.actualDel && pr.reqDelivery && new Date(pr.reqDelivery) < new Date();
+  const isRejected = pr.procSt === "مرفوض" || pr.procSt === "Rejected";
 
-  const [comment, setComment] = useState("");
+  const [comment, setComment]           = useState("");
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
 
   const handlePrint = () => printPR(pr, stageRules, suppliers, thresholds, pr.history);
+
+  const handleRejectConfirm = () => {
+    const reason = rejectReason.trim();
+    if (!reason || !onReject) return;
+    onReject(reason);
+    setShowRejectDialog(false);
+    setRejectReason("");
+  };
 
   const handleComment = () => {
     const text = comment.trim();
@@ -186,6 +200,7 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
   };
 
   return (
+    <>
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[720px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -210,19 +225,45 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
               )}
             </DialogTitle>
 
-            {/* Print button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePrint}
-              className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50 shrink-0"
-              title={t("طباعة / حفظ PDF", "Print / Save PDF")}
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {t("طباعة / PDF", "Print / PDF")}
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Reject button */}
+              {onReject && pr.stage > 1 && !isRejected && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowRejectDialog(true)}
+                  className="gap-1.5 text-red-600 border-red-300 hover:bg-red-50 shrink-0"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {t("رفض", "Reject")}
+                </Button>
+              )}
+              {/* Print button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50 shrink-0"
+                title={t("طباعة / حفظ PDF", "Print / Save PDF")}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {t("طباعة / PDF", "Print / PDF")}
+              </Button>
+            </div>
           </div>
         </DialogHeader>
+
+        {/* Rejection banner */}
+        {isRejected && (
+          <div className="mt-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-3">
+            <XCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-red-700">{t("تم رفض هذا الطلب وإعادته للمرحلة الأولى", "This PR was rejected and returned to Stage 1")}</p>
+              {pr.rejectionReason && <p className="text-xs text-red-600 mt-0.5">{t("السبب:", "Reason:")} {pr.rejectionReason}</p>}
+              {pr.rejectedBy    && <p className="text-xs text-red-500 mt-0.5">{t("بواسطة:", "By:")} {pr.rejectedBy} {pr.rejectedAt ? `· ${new Date(pr.rejectedAt).toLocaleDateString()}` : ""}</p>}
+            </div>
+          </div>
+        )}
 
         {/* Stage progress bar */}
         <div className="flex gap-1 mt-1">
@@ -389,5 +430,56 @@ export function PRDetailModal({ pr, suppliers, onClose, onAddComment }: Props) {
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* ── Reject confirmation dialog ── */}
+
+    {showRejectDialog && (
+      <Dialog open onOpenChange={() => setShowRejectDialog(false)}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <XCircle className="h-5 w-5" />
+              {t("رفض الطلب", "Reject PR")} — {pr.id}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700">
+              {t(
+                "سيتم رفض هذا الطلب وإعادته إلى المرحلة الأولى (البرامج). هذا الإجراء يُسجَّل في سجل التدقيق.",
+                "This PR will be rejected and returned to Stage 1 (Programs). This action is recorded in the audit log."
+              )}
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600 block mb-1.5">
+                {t("سبب الرفض *", "Rejection reason *")}
+              </label>
+              <Textarea
+                value={rejectReason}
+                onChange={e => setRejectReason(e.target.value)}
+                placeholder={t("أدخل سبب الرفض بوضوح…", "Enter the rejection reason clearly…")}
+                rows={3}
+                className="resize-none text-sm"
+                autoFocus
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => { setShowRejectDialog(false); setRejectReason(""); }}>
+              {t("إلغاء", "Cancel")}
+            </Button>
+            <Button
+              onClick={handleRejectConfirm}
+              disabled={!rejectReason.trim()}
+              className="bg-red-600 hover:bg-red-700 text-white gap-1.5"
+            >
+              <XCircle className="h-4 w-4" />
+              {t("تأكيد الرفض", "Confirm Rejection")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    )}
+    </>
   );
 }
+

@@ -270,6 +270,7 @@ export function IssuanceView() {
   const [signingPR, setSigningPR]             = useState<PR | null>(null);
   const [signingSlot, setSigningSlot]         = useState<PRSignature | null>(null);
   const [viewingPR, setViewingPR]             = useState<PR | null>(null);
+  const [deletingPR, setDeletingPR]           = useState<PR | null>(null);
 
   const role = user?.role ?? '';
   const userId = user?.id ?? '';
@@ -484,8 +485,13 @@ export function IssuanceView() {
 
   // ── Delete draft ──────────────────────────────────────────────────────────────
   const handleDeleteDraft = (pr: PR) => {
-    if (!confirm(`هل تريد حذف مسودة الطلب ${pr.id}؟`)) return;
-    updatePR(pr.id, { issuanceStatus: undefined });
+    setDeletingPR(pr);
+  };
+
+  const confirmDeleteDraft = () => {
+    if (!deletingPR) return;
+    updatePR(deletingPR.id, { issuanceStatus: undefined });
+    setDeletingPR(null);
   };
 
   const tabs: { key: Tab; label: string; count?: number; dot?: boolean }[] = [
@@ -657,6 +663,43 @@ export function IssuanceView() {
             setViewingPR(prev => prev ? { ...prev, history: [...(prev.history ?? []), entry] } : prev);
           }}
         />
+      )}
+
+      {/* ── Delete draft confirm dialog ── */}
+      {deletingPR && (
+        <Dialog open onOpenChange={() => setDeletingPR(null)}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-red-700">
+                <Archive className="h-5 w-5" />
+                {t("حذف المسودة", "Delete Draft")}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-3">
+              <p className="text-sm text-slate-700">
+                {t(
+                  `هل أنت متأكد من حذف مسودة الطلب ${deletingPR.id}؟ لا يمكن التراجع عن هذا الإجراء.`,
+                  `Are you sure you want to delete draft ${deletingPR.id}? This action cannot be undone.`
+                )}
+              </p>
+              <div className="mt-3 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-500">
+                {deletingPR.donor} / {deletingPR.code} — ${deletingPR.estCost.toLocaleString()}
+              </div>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setDeletingPR(null)}>
+                {t("إلغاء", "Cancel")}
+              </Button>
+              <Button
+                onClick={confirmDeleteDraft}
+                className="bg-red-600 hover:bg-red-700 text-white gap-1.5"
+              >
+                <X className="h-4 w-4" />
+                {t("حذف المسودة", "Delete Draft")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

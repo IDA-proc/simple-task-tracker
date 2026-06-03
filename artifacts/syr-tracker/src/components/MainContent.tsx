@@ -16,9 +16,11 @@ import { LocationsTable } from "./LocationsTable";
 import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
 import { IssuanceView } from "./IssuanceView";
+import { AnalyticsView } from "./AnalyticsView";
 import { PR, loadStageRules } from "@/data/initialData";
 import { Plus, Lock, LayoutGrid, Table2, FileDown, Upload, CheckCircle, AlertTriangle } from "lucide-react";
 import { exportPRsTemplate, importPRs, PRImportResult } from "@/utils/excelIO";
+import { toast } from "sonner";
 
 interface PRImportDisplay {
   added: number;
@@ -66,7 +68,7 @@ function NoAccess() {
   );
 }
 
-export function MainContent({ activeTab }: { activeTab: string }) {
+export function MainContent({ activeTab, onTabChange }: { activeTab: string; onTabChange?: (tab: string) => void }) {
   const { state, addPR, updatePR, addChangelog, addPRHistory } = useStore();
   const { user, hasPerm } = useAuth();
   const t = useT();
@@ -179,6 +181,12 @@ export function MainContent({ activeTab }: { activeTab: string }) {
       msg:   `أنشأ طلباً جديداً ${id} — ${prData.donor} / ${prData.code} — $${(prData.estCost || 0).toLocaleString()}`,
       time:  now,
     });
+    toast.success(
+      document.documentElement.lang === "en"
+        ? `PR ${id} created successfully`
+        : `تم إنشاء الطلب ${id} بنجاح`,
+      { duration: 3000 }
+    );
     setIsPRFormOpen(false);
   };
 
@@ -232,7 +240,46 @@ export function MainContent({ activeTab }: { activeTab: string }) {
       msg:   `حدّث الطلب ${id}${changes.length > 0 ? " — " + changes.join("، ") : ""}`,
       time:  now,
     });
+    toast.success(
+      document.documentElement.lang === "en"
+        ? `PR ${id} updated`
+        : `تم حفظ التغييرات على الطلب ${id}`,
+      { duration: 2500 }
+    );
     setEditingPR(null);
+  };
+
+  const handleRejectPR = (prId: string, reason: string) => {
+    const pr = state.prs.find(p => p.id === prId);
+    if (!pr) return;
+    const now = nowTimestamp();
+    const who = user?.name || "مجهول";
+    updatePR(prId, {
+      stage: 1,
+      procSt: document.documentElement.lang === "en" ? "Rejected" : "مرفوض",
+      rejectionReason: reason,
+      rejectedBy: who,
+      rejectedAt: now,
+    });
+    addPRHistory(prId, {
+      time: now, who, role,
+      field: document.documentElement.lang === "en" ? "Status" : "الحالة",
+      from: document.documentElement.lang === "en" ? `Stage ${pr.stage}` : `مرحلة ${pr.stage}`,
+      to: document.documentElement.lang === "en" ? `Rejected — ${reason}` : `مرفوض — ${reason}`,
+    });
+    addChangelog({
+      who, role,
+      color: ROLE_CHANGELOG_COLORS[role] || "bg-slate-500",
+      msg: `رفض الطلب ${prId}: ${reason}`,
+      time: now,
+    });
+    toast.error(
+      document.documentElement.lang === "en"
+        ? `PR ${prId} rejected`
+        : `تم رفض الطلب ${prId}`,
+      { duration: 3000 }
+    );
+    setViewingPR(null);
   };
 
   switch (activeTab) {
@@ -241,6 +288,9 @@ export function MainContent({ activeTab }: { activeTab: string }) {
 
     case "summary":
       return <SummaryView />;
+
+    case "analytics":
+      return <AnalyticsView />;
 
     case "issuance":
       return <IssuanceView />;
@@ -443,7 +493,9 @@ export function MainContent({ activeTab }: { activeTab: string }) {
             <PRDetailModal
               pr={viewingPR}
               suppliers={state.suppliers}
+              userRole={role}
               onClose={() => setViewingPR(null)}
+              onReject={canEdit && role !== "Programs" ? (reason) => handleRejectPR(viewingPR.id, reason) : undefined}
               onAddComment={(text) => {
                 const entry = {
                   id:    Math.random().toString(36).slice(2, 9),

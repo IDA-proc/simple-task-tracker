@@ -117,6 +117,10 @@ export interface PR {
   signatures?: PRSignature[];
   submittedAt?: string;        // ISO when fully signed & submitted
   createdBy?: string;          // userId of creator
+  // Rejection fields
+  rejectionReason?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
   // Per-PR audit trail
   history?: PRHistoryEntry[];
 }

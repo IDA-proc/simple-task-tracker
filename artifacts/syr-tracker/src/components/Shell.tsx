@@ -6,6 +6,8 @@ import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
 import { useStore } from "@/data/store";
 import { ProfileModal } from "@/components/ProfileModal";
 import { useLang, useT } from "@/i18n/LanguageContext";
+import { NotificationCenter } from "@/components/NotificationCenter";
+import { GlobalSearch } from "@/components/GlobalSearch";
 
 interface ShellProps {
   children: ReactNode;
@@ -15,11 +17,13 @@ interface ShellProps {
 
 const SUMMARY_TAB    = { key: "summary",   label: "ملخص شامل",         labelEn: "Summary",           page: "summary" };
 const ISSUANCE_TAB   = { key: "issuance",  label: "اصدار طلب شراء",    labelEn: "New PR",            page: "issuance" };
+const ANALYTICS_TAB  = { key: "analytics", label: "التحليلات",          labelEn: "Analytics",         page: "analytics" };
 
 const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; page: string }[]> = {
   Admin: [
     { key: "dashboard",   label: "لوحة التحكم",       labelEn: "Dashboard",      page: "dashboard" },
     SUMMARY_TAB,
+    ANALYTICS_TAB,
     ISSUANCE_TAB,
     { key: "requests",    label: "البرامج",             labelEn: "Programs",       page: "requests" },
     { key: "procurement", label: "المشتريات",           labelEn: "Procurement",    page: "procurement" },
@@ -35,6 +39,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; p
   Management: [
     { key: "dashboard",   label: "لوحة التحكم",         labelEn: "Dashboard",      page: "dashboard" },
     SUMMARY_TAB,
+    ANALYTICS_TAB,
     ISSUANCE_TAB,
     { key: "requests",    label: "البرامج",               labelEn: "Programs",       page: "requests" },
     { key: "budget",      label: "الميزانية",              labelEn: "Budget",         page: "budget" },
@@ -54,6 +59,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; p
   Procurement: [
     { key: "dashboard",   label: "لوحة التحكم",            labelEn: "Dashboard",         page: "dashboard" },
     SUMMARY_TAB,
+    ANALYTICS_TAB,
     ISSUANCE_TAB,
     { key: "requests",    label: "الطلبات الواردة",         labelEn: "Incoming Requests", page: "requests" },
     { key: "procurement", label: "المشتريات",               labelEn: "Procurement",       page: "procurement" },
@@ -96,13 +102,11 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
     ? state.prs.filter(p => p.issuanceStatus === 'draft' && p.createdBy === user.id).length
     : 0;
 
-  const issuanceBadge = pendingMySignatures + myDraftCount;
-  void issuanceBadge;
-
   const rawTabs = ROLE_TABS[user.role] || ROLE_TABS["Programs"];
 
   const tabs = rawTabs.filter(tab => {
     if (user.role === "Admin") return true;
+    if (tab.page === "analytics") return user.role === "Management" || user.role === "Procurement";
     const stored = user.permissions[tab.page];
     const perm   = stored !== undefined
       ? stored
@@ -116,17 +120,22 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col w-full" dir={isAr ? "rtl" : "ltr"}>
       <header className="bg-slate-900 text-white sticky top-0 z-50 shadow-md">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-3">
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div className="bg-slate-800 p-2 rounded-md">
               <ClipboardList className="h-6 w-6 text-blue-400" />
             </div>
             <h1 className="font-bold text-xl tracking-tight hidden sm:block">SYR Tracker</h1>
           </div>
 
+          {/* Global search */}
+          <div className="flex-1 flex justify-center max-w-xs hidden md:flex">
+            <GlobalSearch onNavigate={onTabChange} />
+          </div>
+
           {/* Right side controls */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Language toggle */}
             <button
               onClick={toggle}
@@ -141,9 +150,12 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
               </span>
             </button>
 
+            {/* Notification center */}
+            <NotificationCenter onNavigate={onTabChange} />
+
             {/* Cash alert badge */}
             {(user.role === "Admin" || user.role === "Management") && cashBlockedCount > 0 && (
-              <div className="flex items-center gap-1.5 bg-red-600/20 border border-red-500/30 rounded-full px-3 py-1">
+              <div className="hidden sm:flex items-center gap-1.5 bg-red-600/20 border border-red-500/30 rounded-full px-3 py-1">
                 <AlertTriangle className="h-3.5 w-3.5 text-red-400 animate-pulse" />
                 <span className="text-xs text-red-300 font-medium">
                   {cashBlockedCount} {t("محتاج كاش", "need cash")}
@@ -154,7 +166,7 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
             {/* Pending signature alert */}
             {pendingMySignatures > 0 && (
               <div
-                className="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/30 rounded-full px-3 py-1 cursor-pointer"
+                className="hidden sm:flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/30 rounded-full px-3 py-1 cursor-pointer"
                 onClick={() => onTabChange("issuance")}
                 title={t("انقر للانتقال إلى الطلبات المعلقة", "Click to view pending requests")}
               >
@@ -173,7 +185,7 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
               className={`flex items-center gap-3 hover:bg-slate-800 rounded-lg px-2 py-1 transition-colors ${isEn ? "text-left flex-row-reverse" : "text-right"}`}
               title={t("الملف الشخصي وتغيير كلمة المرور", "Profile & change password")}
             >
-              <div className={`flex flex-col ${isEn ? "items-start" : "items-end"}`}>
+              <div className={`hidden sm:flex flex-col ${isEn ? "items-start" : "items-end"}`}>
                 <span className="font-semibold text-sm leading-none">{user.name}</span>
                 <span className="text-xs text-slate-400 mt-1">{roleLabel}</span>
               </div>
