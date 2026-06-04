@@ -234,7 +234,7 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">{t("المورد", "Supplier")}</Label>
+                  <Label className="text-xs">{t("المورد الرئيسي", "Primary Supplier")}</Label>
                   <Select value={formData.supplier || ""} onValueChange={v => handle("supplier", v)}>
                     <SelectTrigger><SelectValue placeholder={t("اختر المورد", "Select supplier")} /></SelectTrigger>
                     <SelectContent>
@@ -244,6 +244,35 @@ export function EditPRModal({ pr, userRole, onClose, onSubmit, suppliers }: Edit
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                {/* Multiple suppliers (#4) */}
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs">{t("موردون إضافيون (تحليل العروض)", "Additional Suppliers (CBA)")}</Label>
+                  <div className="flex flex-wrap gap-1.5 p-2 border border-slate-200 rounded-lg bg-slate-50 min-h-[36px]">
+                    {suppliers.filter(s => s.active && s.name !== formData.supplier).map(s => {
+                      const inList = (formData.suppliers || []).includes(s.name);
+                      return (
+                        <button
+                          key={s.name}
+                          type="button"
+                          onClick={() => {
+                            const current: string[] = (formData.suppliers as string[] | undefined) || [];
+                            setFormData(prev => ({ ...prev, suppliers: inList ? current.filter(x => x !== s.name) : [...current, s.name] }));
+                          }}
+                          className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${inList ? "bg-orange-600 text-white border-orange-600" : "bg-white text-slate-600 border-slate-300 hover:border-orange-300"}`}
+                        >
+                          {s.name}
+                        </button>
+                      );
+                    })}
+                    {suppliers.filter(s => s.active).length === 0 && (
+                      <span className="text-xs text-slate-400">{t("لا يوجد موردون نشطون", "No active suppliers")}</span>
+                    )}
+                  </div>
+                  {(formData.suppliers?.length ?? 0) > 0 && (
+                    <p className="text-xs text-slate-500">{t("المختارون:", "Selected:")} {(formData.suppliers as string[]).join("، ")}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">{t("التكلفة الفعلية ($)", "Actual Cost ($)")}</Label>

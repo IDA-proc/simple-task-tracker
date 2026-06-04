@@ -123,6 +123,12 @@ export interface PR {
   rejectedAt?: string;
   // Per-PR audit trail
   history?: PRHistoryEntry[];
+  // Project linkage (#11)
+  project?: string;
+  // Multiple suppliers (#4)
+  suppliers?: string[];
+  // URL-based attachments (#22)
+  attachments?: { name: string; url: string; addedAt: string; addedBy: string }[];
 }
 
 // ─── Staff per department ──────────────────────────────────────────────────────
@@ -319,6 +325,28 @@ export interface AppUser {
   department: string;
   active: boolean;
   permissions: UserPermissions;
+  allowedDonors?: string[];   // empty/undefined = all donors allowed (#23)
+  allowedAreas?: string[];    // empty/undefined = all areas allowed (#23)
+}
+
+// Settings audit log (#10)
+const SETTINGS_AUDIT_KEY = "syr_settings_audit_v1";
+export interface SettingsAuditEntry {
+  id: string;
+  time: string;
+  who: string;
+  section: string;
+  detail: string;
+}
+export function logSettingsAudit(who: string, section: string, detail: string): void {
+  try {
+    const entries: SettingsAuditEntry[] = JSON.parse(localStorage.getItem(SETTINGS_AUDIT_KEY) || "[]");
+    entries.unshift({ id: `sa-${Date.now()}`, time: new Date().toISOString(), who, section, detail });
+    localStorage.setItem(SETTINGS_AUDIT_KEY, JSON.stringify(entries.slice(0, 200)));
+  } catch {}
+}
+export function loadSettingsAudit(): SettingsAuditEntry[] {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_AUDIT_KEY) || "[]"); } catch { return []; }
 }
 
 // Stage transition rules

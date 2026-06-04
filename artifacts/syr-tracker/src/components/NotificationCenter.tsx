@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { useStore, useAuth } from "@/data/store";
 import { useT } from "@/i18n/LanguageContext";
-import { Bell, X, CheckCircle2, AlertTriangle, Clock, Pen } from "lucide-react";
-import { loadStageRules } from "@/data/initialData";
+import { Bell, X, CheckCircle2, AlertTriangle, Clock, Pen, CalendarClock } from "lucide-react";
+import { loadStageRules, DONORS } from "@/data/initialData";
 
 interface Notification {
   id: string;
-  type: "signature" | "overdue" | "budget" | "delivery";
+  type: "signature" | "overdue" | "budget" | "delivery" | "expiry";
   title: string;
   desc: string;
   prId?: string;
@@ -123,6 +123,26 @@ export function NotificationCenter({ onNavigate }: Props) {
       });
     });
 
+  // 5. Donor project expiry alerts
+  DONORS.filter(d => d.end).forEach(d => {
+    const endDate = new Date(d.end);
+    if (isNaN(endDate.getTime())) return;
+    const daysLeft = Math.ceil((endDate.getTime() - Date.now()) / 86400000);
+    if (daysLeft > 30) return;
+    const id = `expiry-${d.name}`;
+    notifications.push({
+      id,
+      type: "expiry",
+      severity: daysLeft <= 7 ? "high" : "medium",
+      title: daysLeft <= 0
+        ? (isEn ? `Project ended: ${d.name}` : `انتهى المشروع: ${d.name}`)
+        : (isEn ? `Expiring soon: ${d.name}` : `ينتهي قريباً: ${d.name}`),
+      desc: daysLeft <= 0
+        ? (isEn ? `Ended ${Math.abs(daysLeft)} days ago` : `انتهى منذ ${Math.abs(daysLeft)} يوم`)
+        : (isEn ? `${daysLeft} days remaining — ends ${d.end}` : `${daysLeft} يوم متبقي — ينتهي ${d.end}`),
+    });
+  });
+
   const visible = notifications.filter(n => !dismissed.has(n.id));
   const unread  = visible.length;
 
@@ -139,10 +159,11 @@ export function NotificationCenter({ onNavigate }: Props) {
   };
 
   const TYPE_CONFIG = {
-    signature: { icon: Pen,          color: "text-amber-500",  bg: "bg-amber-50 border-amber-200" },
-    overdue:   { icon: Clock,        color: "text-red-500",    bg: "bg-red-50 border-red-200" },
-    budget:    { icon: AlertTriangle,color: "text-orange-500", bg: "bg-orange-50 border-orange-200" },
-    delivery:  { icon: CheckCircle2, color: "text-blue-500",   bg: "bg-blue-50 border-blue-200" },
+    signature: { icon: Pen,           color: "text-amber-500",  bg: "bg-amber-50 border-amber-200" },
+    overdue:   { icon: Clock,         color: "text-red-500",    bg: "bg-red-50 border-red-200" },
+    budget:    { icon: AlertTriangle, color: "text-orange-500", bg: "bg-orange-50 border-orange-200" },
+    delivery:  { icon: CheckCircle2,  color: "text-blue-500",   bg: "bg-blue-50 border-blue-200" },
+    expiry:    { icon: CalendarClock, color: "text-rose-500",   bg: "bg-rose-50 border-rose-200" },
   };
 
   return (

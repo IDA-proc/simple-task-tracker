@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore, useAuth, loadEmailDomain, saveEmailDomain } from "@/data/store";
 import { useT } from "@/i18n/LanguageContext";
-import { AppUser, ALL_PAGES, PermLevel, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole } from "@/data/initialData";
+import { AppUser, ALL_PAGES, PermLevel, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole, DONORS } from "@/data/initialData";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -414,6 +414,9 @@ function UserFormDialog({ user, emailDomain, onClose, onSave, existingUsers }: {
   const [role, setRole]         = useState(user?.role || "Programs");
   const [dept, setDept]         = useState(user?.department || "");
   const [error, setError]       = useState("");
+  // Granular permissions (#23)
+  const [allowedDonors, setAllowedDonors] = useState<string[]>(user?.allowedDonors || []);
+  const [allowedAreas, setAllowedAreas]   = useState<string[]>(user?.allowedAreas || []);
 
   const handleUsernameChange = (val: string) => {
     setUsername(val);
@@ -439,7 +442,7 @@ function UserFormDialog({ user, emailDomain, onClose, onSave, existingUsers }: {
     const dup = existingUsers.find(u => u.username === username && u.id !== user?.id);
     if (dup) { setError(t("اسم المستخدم مستخدم من قبل", "Username already taken")); return; }
     if (email && !email.includes("@")) { setError(t("صيغة الإيميل غير صحيحة", "Invalid email format")); return; }
-    onSave({ name, username, password, email: email || undefined, role, department: dept || (ROLE_ARABIC[role] || role), active: true, permissions: user?.permissions || defaultPermsForRole(role) });
+    onSave({ name, username, password, email: email || undefined, role, department: dept || (ROLE_ARABIC[role] || role), active: true, permissions: user?.permissions || defaultPermsForRole(role), allowedDonors: allowedDonors.length ? allowedDonors : undefined, allowedAreas: allowedAreas.length ? allowedAreas : undefined });
   };
 
   const autoEmail = !emailManual && emailDomain && username ? `${username}@${emailDomain}` : "";
@@ -507,6 +510,35 @@ function UserFormDialog({ user, emailDomain, onClose, onSave, existingUsers }: {
             <Label>{t("الوصف الوظيفي (اختياري)", "Job Title (optional)")}</Label>
             <Input value={dept} onChange={e => setDept(e.target.value)} placeholder={ROLE_ARABIC[role] || role} />
           </div>
+
+          {/* Granular permissions (#23) — only show for non-Admin roles */}
+          {role !== "Admin" && (
+            <div className="space-y-3 border border-slate-200 rounded-lg p-3 bg-slate-50">
+              <p className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("تقييد الصلاحيات (اختياري)", "Access Restrictions (optional)")}</p>
+              <p className="text-xs text-slate-400">{t("اتركها فارغة للوصول لجميع البيانات", "Leave empty to allow access to all data")}</p>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-slate-600">{t("المانحون المسموح بهم", "Allowed Donors")}</Label>
+                <div className="flex flex-wrap gap-1">
+                  {DONORS.map(d => (
+                    <button
+                      key={d.name}
+                      type="button"
+                      onClick={() => setAllowedDonors(prev => prev.includes(d.name) ? prev.filter(x => x !== d.name) : [...prev, d.name])}
+                      className={`text-xs px-2 py-1 rounded-full border transition-colors ${allowedDonors.includes(d.name) ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-300 hover:border-blue-300"}`}
+                    >
+                      {d.name}
+                    </button>
+                  ))}
+                </div>
+                {allowedDonors.length > 0 && (
+                  <button type="button" onClick={() => setAllowedDonors([])} className="text-xs text-slate-400 hover:text-red-500 underline">
+                    {t("إزالة التقييد", "Remove restriction")}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-2 justify-end pt-2">
             <Button variant="outline" onClick={onClose}>{t("إلغاء", "Cancel")}</Button>

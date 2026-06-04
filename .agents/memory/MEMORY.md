@@ -1,0 +1,1 @@
+- [TS quirks in syr-tracker](ts-quirks.md) — lucide `title` prop invalid; DONORS is objects not strings; PR.suppliers is string[]; SettingsAuditEntry uses `time` not `at`.

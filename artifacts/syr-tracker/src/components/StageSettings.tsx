@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { loadSettingsAudit, SettingsAuditEntry } from "@/data/initialData";
 import {
   STAGE_RULES, StageRule,
   loadSupplierCategories, saveSupplierCategories, DEFAULT_SUPPLIER_CATEGORIES,
@@ -1177,8 +1178,145 @@ export function StageSettings() {
         </div>
       )}
 
+      {/* Settings Audit Log (#10) */}
+      <SettingsAuditSection />
+
+      {/* Scheduled Reports (#20) */}
+      <ScheduledReportsSection />
+
       <BackupRestoreSection />
     </div>
+  );
+}
+
+// ── Settings Audit Log (#10) ─────────────────────────────────────────────────
+function SettingsAuditSection() {
+  const t = useT();
+  const [entries, setEntries] = useState<SettingsAuditEntry[]>(() => loadSettingsAudit());
+  const [show, setShow] = useState(false);
+
+  if (!show) {
+    return (
+      <Card className="border-slate-200">
+        <CardHeader className="py-4 px-5 flex flex-row items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-4 w-4 text-slate-500" />
+            <span className="font-bold text-sm text-slate-700">{t("سجل تدقيق الإعدادات", "Settings Audit Log")}</span>
+            {entries.length > 0 && <span className="text-xs bg-slate-100 text-slate-600 rounded-full px-2 py-0.5 font-mono">{entries.length}</span>}
+          </div>
+          <Button variant="outline" size="sm" onClick={() => { setEntries(loadSettingsAudit()); setShow(true); }} className="text-xs">
+            {t("عرض السجل", "View Log")}
+          </Button>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader className="py-4 px-5 flex flex-row items-center justify-between">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-slate-500" />
+          <span className="font-bold text-sm text-slate-700">{t("سجل تدقيق الإعدادات", "Settings Audit Log")}</span>
+          <span className="text-xs bg-slate-100 text-slate-600 rounded-full px-2 py-0.5 font-mono">{entries.length}</span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setShow(false)} className="text-xs">{t("إخفاء", "Hide")}</Button>
+      </CardHeader>
+      <CardContent className="px-5 pb-5">
+        {entries.length === 0 ? (
+          <p className="text-xs text-slate-400 text-center py-4">{t("لا توجد سجلات تدقيق بعد", "No audit entries yet")}</p>
+        ) : (
+          <div className="space-y-1 max-h-64 overflow-y-auto">
+            {[...entries].reverse().map((e, idx) => (
+              <div key={idx} className="flex items-start gap-2 py-1.5 border-b border-slate-50 last:border-0 text-xs">
+                <span className="font-mono text-slate-400 shrink-0 w-32">{new Date(e.time).toLocaleString("ar-SY", { dateStyle: "short", timeStyle: "short" })}</span>
+                <span className="font-semibold text-slate-700 shrink-0 w-24 truncate">{e.who}</span>
+                <span className="text-slate-500 bg-slate-100 px-1.5 rounded shrink-0">{e.section}</span>
+                <span className="text-slate-600 flex-1 truncate">{e.detail}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Scheduled Reports (#20) ──────────────────────────────────────────────────
+const SCHED_KEY = "syr_scheduled_reports_v1";
+type ReportFreq = "never" | "daily" | "weekly" | "monthly";
+interface ScheduledReportConfig {
+  prs: ReportFreq;
+  budget: ReportFreq;
+  delivery: ReportFreq;
+  email: string;
+}
+const DEFAULT_SCHED: ScheduledReportConfig = { prs: "never", budget: "never", delivery: "never", email: "" };
+function loadScheduled(): ScheduledReportConfig {
+  try { return { ...DEFAULT_SCHED, ...JSON.parse(localStorage.getItem(SCHED_KEY) || "{}") }; } catch { return DEFAULT_SCHED; }
+}
+
+function ScheduledReportsSection() {
+  const t = useT();
+  const [cfg, setCfg] = useState<ScheduledReportConfig>(() => loadScheduled());
+  const [saved, setSaved] = useState(false);
+
+  const update = (key: keyof ScheduledReportConfig, val: string) => setCfg(c => ({ ...c, [key]: val }));
+  const handleSave = () => {
+    try { localStorage.setItem(SCHED_KEY, JSON.stringify(cfg)); } catch {}
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const FREQS: { val: ReportFreq; ar: string; en: string }[] = [
+    { val: "never",   ar: "معطّل",    en: "Disabled" },
+    { val: "daily",   ar: "يومياً",   en: "Daily" },
+    { val: "weekly",  ar: "أسبوعياً", en: "Weekly" },
+    { val: "monthly", ar: "شهرياً",   en: "Monthly" },
+  ];
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader className="py-4 px-5">
+        <div className="flex items-center gap-2">
+          <Settings2 className="h-4 w-4 text-slate-500" />
+          <span className="font-bold text-sm text-slate-700">{t("التقارير المجدولة", "Scheduled Reports")}</span>
+          <Badge variant="outline" className="text-[10px] text-slate-500">{t("تجريبي", "Beta")}</Badge>
+        </div>
+        <p className="text-xs text-slate-400 mt-1">{t("تكوين تقارير دورية تُرسَل إلى البريد الإلكتروني — يتطلب إعداد SMTP في الخادم", "Configure periodic reports sent by email — requires SMTP setup on the server")}</p>
+      </CardHeader>
+      <CardContent className="px-5 pb-5 space-y-4">
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-slate-600">{t("البريد الإلكتروني للمستلم", "Recipient Email")}</label>
+          <Input type="email" value={cfg.email} onChange={e => update("email", e.target.value)} placeholder="reports@organization.org" dir="ltr" className="text-xs h-8 font-mono" />
+        </div>
+        {([
+          { key: "prs",      ar: "تقرير طلبات الشراء",   en: "Purchase Requests Report" },
+          { key: "budget",   ar: "تقرير الميزانية",       en: "Budget Report" },
+          { key: "delivery", ar: "تقرير التسليمات",       en: "Delivery Report" },
+        ] as { key: keyof ScheduledReportConfig; ar: string; en: string }[]).map(row => (
+          <div key={row.key} className="flex items-center gap-3">
+            <span className="text-xs text-slate-700 w-44 shrink-0">{t(row.ar, row.en)}</span>
+            <div className="flex gap-1.5">
+              {FREQS.map(f => (
+                <button
+                  key={f.val}
+                  type="button"
+                  onClick={() => update(row.key, f.val)}
+                  className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${(cfg[row.key] as string) === f.val ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-300 hover:border-blue-300"}`}
+                >
+                  {t(f.ar, f.en)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <Button onClick={handleSave} size="sm" className={`gap-1.5 ${saved ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"}`}>
+          {saved ? <CheckCircle className="h-3.5 w-3.5" /> : null}
+          {saved ? t("تم الحفظ", "Saved") : t("حفظ إعدادات التقارير", "Save Report Settings")}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

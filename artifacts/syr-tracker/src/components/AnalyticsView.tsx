@@ -135,6 +135,39 @@ export function AnalyticsView() {
     "bg-cyan-500":"#06b6d4","bg-red-500":"#ef4444","bg-green-500":"#22c55e",
   };
 
+  // ── Procurement KPIs (#2) ───────────────────────────────────────────────────
+  const avgCBATime = useMemo(() => {
+    const times: number[] = [];
+    activePRs.forEach(p => {
+      if (p.prReceived && p.cbaOK) {
+        const d = Math.round((new Date(p.cbaOK).getTime() - new Date(p.prReceived).getTime()) / 86400000);
+        if (d >= 0) times.push(d);
+      }
+    });
+    return times.length > 0 ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+  }, [activePRs]);
+
+  const avgCompletionDays = useMemo(() => {
+    const times: number[] = [];
+    activePRs.filter(p => p.stage === 6 && p.payDate).forEach(p => {
+      const start = new Date(p.date || "");
+      const end = new Date(p.payDate!);
+      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
+        times.push(Math.round((end.getTime() - start.getTime()) / 86400000));
+      }
+    });
+    return times.length > 0 ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+  }, [activePRs]);
+
+  const methodDistribution = useMemo(() => {
+    const map: Record<string, number> = {};
+    activePRs.forEach(p => {
+      const key = p.procurementMethod || (isEn ? "Not Set" : "غير محدد");
+      map[key] = (map[key] || 0) + 1;
+    });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value }));
+  }, [activePRs, isEn]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -152,6 +185,28 @@ export function AnalyticsView() {
         <StatCard label={t("متأخرة","Overdue")} value={overduePRs} color="bg-red-500" icon={AlertTriangle} />
         <StatCard label={t("إجمالي مصروف ($k)","Total Spent ($k)")} value={`$${Math.round(totalSpent/1000)}k`} color="bg-purple-500" icon={DollarSign} />
         <StatCard label={t("التزامات ($k)","Committed ($k)")} value={`$${Math.round(totalCommitted/1000)}k`} color="bg-orange-500" icon={Clock} />
+      </div>
+
+      {/* Procurement KPIs row (#2) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <StatCard
+          label={t("متوسط وقت CBA (أيام)","Avg CBA Turnaround (days)")}
+          value={avgCBATime != null ? `${avgCBATime}d` : "—"}
+          sub={`${activePRs.filter(p => p.cbaOK).length} ${t("طلب لديه CBA","PRs with CBA")}`}
+          color="bg-indigo-500" icon={Clock}
+        />
+        <StatCard
+          label={t("متوسط دورة الإتمام (أيام)","Avg Cycle Time (days)")}
+          value={avgCompletionDays != null ? `${avgCompletionDays}d` : "—"}
+          sub={`${completedPRs} ${t("مكتمل","completed")}`}
+          color="bg-teal-500" icon={CheckCircle}
+        />
+        <StatCard
+          label={t("أساليب شراء مستخدمة","Procurement Methods Used")}
+          value={methodDistribution.filter(m => m.name !== (isEn ? "Not Set" : "غير محدد")).length}
+          sub={`${activePRs.filter(p => p.procurementMethod).length} ${t("طلب بعتبة محددة","PRs with method")}`}
+          color="bg-cyan-500" icon={Package}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

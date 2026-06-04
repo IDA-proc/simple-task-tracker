@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLang, useT } from "@/i18n/LanguageContext";
 import { PR, loadStageRules, loadDeptStaff, loadProcThresholds } from "@/data/initialData";
 import { exportPRsData } from "@/utils/excelIO";
@@ -73,23 +73,36 @@ function SortIcon({ col, sortCol, sortDir }: { col: SortCol; sortCol: SortCol | 
     : <ChevronDown className="h-3 w-3 text-blue-600 inline-block mr-1" />;
 }
 
+const FILTER_KEY = "syr_prs_filters_v2";
+function loadF(): Record<string, unknown> {
+  try { return JSON.parse(localStorage.getItem(FILTER_KEY) || "{}") || {}; } catch { return {}; }
+}
 
 export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: PRsTableProps) {
   const t = useT();
   const { isEn } = useLang();
-  const [search, setSearch] = useState("");
-  const [filterDonor, setFilterDonor] = useState("الكل");
-  const [filterStage, setFilterStage] = useState("الكل");
-  const [filterArea, setFilterArea] = useState("الكل");
-  const [filterPerson, setFilterPerson] = useState("الكل");
-  const [filterMethod, setFilterMethod] = useState("الكل");
-  const [filterOverdue, setFilterOverdue] = useState(false);
-  const [filterOverrun, setFilterOverrun] = useState(false);
-  const [filterDateFrom, setFilterDateFrom] = useState("");
-  const [filterDateTo,   setFilterDateTo]   = useState("");
-  const [showFilters, setShowFilters] = useState(false);
+  const [search,        setSearch]        = useState<string> (() => String(loadF().search        ?? ""));
+  const [filterDonor,   setFilterDonor]   = useState<string> (() => String(loadF().filterDonor   ?? "الكل"));
+  const [filterStage,   setFilterStage]   = useState<string> (() => String(loadF().filterStage   ?? "الكل"));
+  const [filterArea,    setFilterArea]    = useState<string> (() => String(loadF().filterArea    ?? "الكل"));
+  const [filterPerson,  setFilterPerson]  = useState<string> (() => String(loadF().filterPerson  ?? "الكل"));
+  const [filterMethod,  setFilterMethod]  = useState<string> (() => String(loadF().filterMethod  ?? "الكل"));
+  const [filterOverdue, setFilterOverdue] = useState<boolean>(() => Boolean(loadF().filterOverdue ?? false));
+  const [filterOverrun, setFilterOverrun] = useState<boolean>(() => Boolean(loadF().filterOverrun ?? false));
+  const [filterDateFrom,setFilterDateFrom]= useState<string> (() => String(loadF().filterDateFrom ?? ""));
+  const [filterDateTo,  setFilterDateTo]  = useState<string> (() => String(loadF().filterDateTo   ?? ""));
+  const [showFilters,   setShowFilters]   = useState(false);
   const [sortCol, setSortCol] = useState<SortCol | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTER_KEY, JSON.stringify({
+        search, filterDonor, filterStage, filterArea, filterPerson,
+        filterMethod, filterOverdue, filterOverrun, filterDateFrom, filterDateTo,
+      }));
+    } catch {}
+  }, [search, filterDonor, filterStage, filterArea, filterPerson, filterMethod, filterOverdue, filterOverrun, filterDateFrom, filterDateTo]);
 
   const stageRules = loadStageRules();
   const maxStage = stageRules[stageRules.length - 1]?.stage ?? 6;
@@ -519,12 +532,11 @@ export function PRsTable({ prs, userRole, onEdit, onView, budgetOverrun = {} }: 
                   <TableCell className="font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       {overrun && (
-                        <TrendingUp
-                          className="h-3 w-3 text-red-500 shrink-0"
-                          title={`تجاوز الميزانية: ملتزم $${overrun.committed.toLocaleString()} من متاح $${overrun.available.toLocaleString()}`}
-                        />
+                        <span title={`تجاوز الميزانية: ملتزم $${overrun.committed.toLocaleString()} من متاح $${overrun.available.toLocaleString()}`}>
+                          <TrendingUp className="h-3 w-3 text-red-500 shrink-0" />
+                        </span>
                       )}
-                      {late && <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" title={t("متأخر عن موعد التسليم", "Overdue delivery")} />}
+                      {late && <span title={t("متأخر عن موعد التسليم", "Overdue delivery")}><AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" /></span>}
                       {pr.id}
                     </div>
                     {/* Signature path indicator */}

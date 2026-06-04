@@ -1,8 +1,8 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { useAuth } from "@/data/store";
 import { isCashBlocked, ROLE_ARABIC, ROLE_COLORS, defaultPermsForRole } from "@/data/initialData";
 import { Button } from "@/components/ui/button";
-import { LogOut, ClipboardList, AlertTriangle } from "lucide-react";
+import { LogOut, ClipboardList, AlertTriangle, Moon, Sun, Truck } from "lucide-react";
 import { useStore } from "@/data/store";
 import { ProfileModal } from "@/components/ProfileModal";
 import { useLang, useT } from "@/i18n/LanguageContext";
@@ -18,6 +18,7 @@ interface ShellProps {
 const SUMMARY_TAB    = { key: "summary",   label: "ملخص شامل",         labelEn: "Summary",           page: "summary" };
 const ISSUANCE_TAB   = { key: "issuance",  label: "اصدار طلب شراء",    labelEn: "New PR",            page: "issuance" };
 const ANALYTICS_TAB  = { key: "analytics", label: "التحليلات",          labelEn: "Analytics",         page: "analytics" };
+const DELIVERY_TAB   = { key: "delivery",  label: "متتبع التسليمات",    labelEn: "Delivery Tracker",  page: "delivery" };
 
 const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; page: string }[]> = {
   Admin: [
@@ -28,6 +29,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; p
     { key: "requests",    label: "البرامج",             labelEn: "Programs",       page: "requests" },
     { key: "procurement", label: "المشتريات",           labelEn: "Procurement",    page: "procurement" },
     { key: "logistics",   label: "اللوجستيك",           labelEn: "Logistics",      page: "logistics" },
+    DELIVERY_TAB,
     { key: "finance",     label: "المالية",              labelEn: "Finance",        page: "finance" },
     { key: "budget",      label: "الميزانية",            labelEn: "Budget",         page: "budget" },
     { key: "suppliers",   label: "الموردون",             labelEn: "Suppliers",      page: "suppliers" },
@@ -71,6 +73,7 @@ const ROLE_TABS: Record<string, { key: string; label: string; labelEn: string; p
     ISSUANCE_TAB,
     { key: "requests",   label: "جدول التسليم",             labelEn: "Delivery Schedule",  page: "requests" },
     { key: "logistics",  label: "اللوجستيك",                labelEn: "Logistics",          page: "logistics" },
+    DELIVERY_TAB,
   ],
   Finance: [
     { key: "dashboard",  label: "لوحة التحكم",             labelEn: "Dashboard",         page: "dashboard" },
@@ -88,6 +91,15 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
   const [profileOpen, setProfileOpen] = useState(false);
   const { isAr, isEn, toggle } = useLang();
   const t = useT();
+
+  // Dark mode toggle (#14)
+  const [dark, setDark] = useState(() => {
+    try { return localStorage.getItem("syr_theme") === "dark"; } catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    try { localStorage.setItem("syr_theme", dark ? "dark" : "light"); } catch {}
+  }, [dark]);
 
   if (!user) return null;
 
@@ -148,6 +160,18 @@ export default function Shell({ children, activeTab, onTabChange }: ShellProps) 
               <span className={`text-xs font-bold px-2.5 py-1 rounded-full transition-all ${isEn ? "bg-blue-500 text-white shadow" : "text-slate-400"}`}>
                 EN
               </span>
+            </button>
+
+            {/* Dark mode toggle (#14) */}
+            <button
+              onClick={() => setDark(d => !d)}
+              className="p-2 rounded-full bg-slate-800 border border-slate-600 hover:bg-slate-700 transition-colors"
+              title={t(dark ? "الوضع النهاري" : "الوضع الليلي", dark ? "Light mode" : "Dark mode")}
+            >
+              {dark
+                ? <Sun  className="h-4 w-4 text-amber-400" />
+                : <Moon className="h-4 w-4 text-slate-300" />
+              }
             </button>
 
             {/* Notification center */}

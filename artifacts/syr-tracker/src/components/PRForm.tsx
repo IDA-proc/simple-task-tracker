@@ -7,8 +7,34 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertCircle, CheckCircle2, AlertTriangle, CalendarDays, DollarSign, Sparkles } from "lucide-react";
+import { AlertCircle, CheckCircle2, AlertTriangle, CalendarDays, DollarSign, Sparkles, BookOpen, Trash2 } from "lucide-react";
 import { useStore } from "@/data/store";
+
+// ── PR Templates (#19) ──────────────────────────────────────────────────────
+const TMPL_KEY = "syr_pr_templates_v1";
+interface PRTemplate {
+  name: string;
+  donor: string;
+  code: string;
+  area: string;
+  center: string;
+  desc: string;
+  requestor: string;
+  project: string;
+  procurementMethod: string;
+}
+function loadTemplates(): PRTemplate[] {
+  try { return JSON.parse(localStorage.getItem(TMPL_KEY) || "[]"); } catch { return []; }
+}
+function saveTemplateToStorage(tpl: PRTemplate) {
+  const list = loadTemplates().filter(x => x.name !== tpl.name);
+  list.unshift(tpl);
+  try { localStorage.setItem(TMPL_KEY, JSON.stringify(list.slice(0, 20))); } catch {}
+}
+function deleteTemplateFromStorage(name: string) {
+  const list = loadTemplates().filter(x => x.name !== name);
+  try { localStorage.setItem(TMPL_KEY, JSON.stringify(list)); } catch {}
+}
 
 interface PRFormProps {
   onClose: () => void;
@@ -32,6 +58,23 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
   const [desc, setDesc] = useState("");
   const [effectiveDate, setEffectiveDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [procurementMethod, setProcurementMethod] = useState("");
+  const [project, setProject] = useState("");
+  const [templates, setTemplates] = useState<PRTemplate[]>(() => loadTemplates());
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+
+  const applyTemplate = (tpl: PRTemplate) => {
+    setDonor(tpl.donor);
+    setCode(tpl.code);
+    setArea(tpl.area);
+    setCenter(tpl.center);
+    setDesc(tpl.desc);
+    setRequestor(tpl.requestor);
+    setProject(tpl.project || "");
+    setProcurementMethod(tpl.procurementMethod || "");
+    setShowTemplates(false);
+  };
 
   const thresholds = useMemo(() => loadProcThresholds(), []);
 
@@ -90,6 +133,9 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
     const effDate = new Date(effectiveDate);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const resolvedMethod = procurementMethod || suggestedThreshold?.name || "";
+    if (saveAsTemplate && templateName.trim()) {
+      saveTemplateToStorage({ name: templateName.trim(), donor, code, area, center, desc, requestor, project, procurementMethod: resolvedMethod });
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (onSubmit as (d: any) => void)({
       date: effDate.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
@@ -97,6 +143,7 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
       estCost: costNum,
       reqDelivery,
       desc,
+      project: project || undefined,
       procurementMethod: resolvedMethod,
       _effectiveDate: effectiveDate,
     });
@@ -106,7 +153,32 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-blue-800">{t("إنشاء طلب شراء جديد", "Create New Purchase Request")}</DialogTitle>
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="text-lg font-bold text-blue-800">{t("إنشاء طلب شراء جديد", "Create New Purchase Request")}</DialogTitle>
+            <div className="relative shrink-0">
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowTemplates(s => !s)} className="gap-1.5 text-xs">
+                <BookOpen className="h-3.5 w-3.5" />
+                {t("قوالب", "Templates")} {templates.length > 0 && `(${templates.length})`}
+              </Button>
+              {showTemplates && (
+                <div className="absolute top-9 right-0 z-50 bg-white border border-slate-200 rounded-xl shadow-xl w-72 p-2 space-y-1">
+                  {templates.length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-3">{t("لا توجد قوالب — أنشئ طلباً واحفظه كقالب", "No templates — create a PR and save it as template")}</p>
+                  ) : templates.map(tpl => (
+                    <div key={tpl.name} className="flex items-center gap-1 group">
+                      <button type="button" className="flex-1 text-start text-xs px-2 py-2 hover:bg-blue-50 rounded-lg text-slate-700 truncate" onClick={() => applyTemplate(tpl)}>
+                        <span className="font-medium">{tpl.name}</span>
+                        {tpl.donor && <span className="text-slate-400 mx-1">· {tpl.donor}</span>}
+                      </button>
+                      <button type="button" className="p-1 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all" onClick={() => { deleteTemplateFromStorage(tpl.name); setTemplates(loadTemplates()); }} title={t("حذف", "Delete")}>
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5 pt-2">
 
@@ -318,11 +390,32 @@ export function PRForm({ onClose, onSubmit, budgetLines, locations, donors }: PR
             <Textarea required value={desc} onChange={e => setDesc(e.target.value)} rows={3} placeholder={t("وصف تفصيلي للطلب…", "Detailed description of the request…")} data-testid="textarea-desc" />
           </div>
 
+          {/* Project field (#11) */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">{t("المشروع (اختياري)", "Project (optional)")}</Label>
+            <Input value={project} onChange={e => setProject(e.target.value)} placeholder={t("اسم المشروع أو المبادرة…", "Project or initiative name…")} />
+          </div>
+
           {overBudgetConfirmed && isOverBudget && (
             <div className="bg-red-50 border border-red-300 rounded-lg p-3 text-sm text-red-800 font-medium">
               ⚠️ {t('التكلفة تتجاوز الميزانية المتاحة. اضغط "إنشاء الطلب" مرة أخرى للتأكيد، أو عدّل التكلفة.', 'Cost exceeds available budget. Click "Create PR" again to confirm, or adjust the cost.')}
             </div>
           )}
+
+          {/* Save as Template (#19) */}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="checkbox"
+              id="save-tmpl"
+              checked={saveAsTemplate}
+              onChange={e => setSaveAsTemplate(e.target.checked)}
+              className="rounded border-slate-300 h-3.5 w-3.5"
+            />
+            <label htmlFor="save-tmpl" className="text-xs text-slate-600 cursor-pointer">{t("حفظ كقالب", "Save as template")}</label>
+            {saveAsTemplate && (
+              <Input value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder={t("اسم القالب…", "Template name…")} className="flex-1 text-xs h-7" />
+            )}
+          </div>
 
           <DialogFooter className="gap-2 sm:justify-start pt-2 border-t border-slate-100">
             <Button

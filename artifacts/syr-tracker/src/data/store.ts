@@ -290,6 +290,8 @@ export interface CurrentUser {
   role: string;
   department: string;
   permissions: Record<string, PermLevel>;
+  allowedDonors?: string[];
+  allowedAreas?: string[];
 }
 
 let currentUser: CurrentUser | null = (() => {

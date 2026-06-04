@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { useLang, useT } from "@/i18n/LanguageContext";
 import { formatDate } from "@/utils/formatDate";
 import { useStore, useAuth } from "@/data/store";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   FileText, Wallet, AlertTriangle, TrendingUp, CheckCircle2,
-  Clock, Search, X, Banknote,
+  Clock, Search, X, Banknote, Maximize2, Minimize2,
 } from "lucide-react";
 
 function parseDate(d: string): Date | null {
@@ -46,6 +46,14 @@ export function SummaryView() {
   const role       = user?.role || "";
 
   const [search, setSearch] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", handler);
+    return () => document.removeEventListener("fullscreenchange", handler);
+  }, []);
 
   // ── Aggregate KPIs ─────────────────────────────────────────────────────────
   const activePRs    = useMemo(() => prs.filter(p => p.stage < maxStage), [prs, maxStage]);
@@ -94,7 +102,7 @@ export function SummaryView() {
     const dSpent = dBase + dPaid;
     const dAvail = dTotal - dSpent - dComm;
     return { name: d.name, total: dTotal, spent: dSpent, committed: dComm, available: dAvail, usedPct: pct(dSpent + dComm, dTotal) };
-  }).filter(Boolean) as NonNullable<ReturnType<typeof DONORS.map>[0]>[];
+  }).filter((d): d is { name: string; total: number; spent: number; committed: number; available: number; usedPct: number; } => d !== null);
 
   // Filtered PR list
   const filteredPRs = useMemo(() => {
@@ -213,7 +221,7 @@ export function SummaryView() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div ref={containerRef} className={`space-y-6${isFullscreen ? " bg-white p-6 overflow-y-auto h-full" : ""}`}>
       {/* ── Page header ── */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
@@ -223,6 +231,19 @@ export function SummaryView() {
             {" · "}{t("عرض للقراءة فقط — جميع الأدوار", "Read-only view — all roles")}
           </p>
         </div>
+        <button
+          onClick={() => {
+            if (!document.fullscreenElement) containerRef.current?.requestFullscreen?.();
+            else document.exitFullscreen?.();
+          }}
+          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors"
+          title={t("ملء الشاشة", "Toggle fullscreen")}
+        >
+          {isFullscreen
+            ? <><Minimize2 className="h-3.5 w-3.5" />{t("خروج", "Exit")}</>
+            : <><Maximize2 className="h-3.5 w-3.5" />{t("ملء الشاشة", "Fullscreen")}</>
+          }
+        </button>
       </div>
 
       {/* ── Cash blocked urgent banner ── */}
@@ -381,9 +402,9 @@ export function SummaryView() {
                       {/* رقم الطلب */}
                       <td className="px-3 py-2 font-mono font-bold text-slate-700 whitespace-nowrap border-l border-slate-100">
                         <div className="flex items-center gap-1">
-                          {overrun && !done && <TrendingUp className="h-3 w-3 text-red-500 shrink-0" title={t("تجاوز الميزانية", "Budget Overrun")} />}
-                          {late && <Clock className="h-3 w-3 text-orange-500 shrink-0" title={t("متأخر", "Overdue")} />}
-                          {done && <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" title={t("مكتمل", "Complete")} />}
+                          {overrun && !done && <span title={t("تجاوز الميزانية", "Budget Overrun")}><TrendingUp className="h-3 w-3 text-red-500 shrink-0" /></span>}
+                          {late && <span title={t("متأخر", "Overdue")}><Clock className="h-3 w-3 text-orange-500 shrink-0" /></span>}
+                          {done && <span title={t("مكتمل", "Complete")}><CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" /></span>}
                           <span className="text-xs">{pr.id}</span>
                         </div>
                       </td>

@@ -17,6 +17,7 @@ import { UsersAdmin } from "./UsersAdmin";
 import { StageSettings } from "./StageSettings";
 import { IssuanceView } from "./IssuanceView";
 import { AnalyticsView } from "./AnalyticsView";
+import { DeliveryTrackerView } from "./DeliveryTrackerView";
 import { PR, loadStageRules } from "@/data/initialData";
 import { Plus, Lock, LayoutGrid, Table2, FileDown, Upload, CheckCircle, AlertTriangle } from "lucide-react";
 import { exportPRsTemplate, importPRs, PRImportResult } from "@/utils/excelIO";
@@ -95,9 +96,12 @@ export function MainContent({ activeTab, onTabChange }: { activeTab: string; onT
     const withoutIssuanceDrafts = state.prs.filter(
       p => p.issuanceStatus !== 'draft' && p.issuanceStatus !== 'pending_signatures'
     );
-    if (!stageFilter) return withoutIssuanceDrafts;
-    return withoutIssuanceDrafts.filter(p => stageFilter(p.stage));
-  }, [state.prs, activeTab]);
+    let filtered = stageFilter ? withoutIssuanceDrafts.filter(p => stageFilter(p.stage)) : withoutIssuanceDrafts;
+    // Granular permissions filtering (#23) — only applies when restrictions are set
+    if (user?.allowedDonors?.length) filtered = filtered.filter(p => user.allowedDonors!.includes(p.donor));
+    if (user?.allowedAreas?.length)  filtered = filtered.filter(p => user.allowedAreas!.includes(p.area));
+    return filtered;
+  }, [state.prs, activeTab, user]);
 
   const budgetOverrun = useMemo(() => {
     const committed: Record<string, number> = {};
@@ -291,6 +295,9 @@ export function MainContent({ activeTab, onTabChange }: { activeTab: string; onT
 
     case "analytics":
       return <AnalyticsView />;
+
+    case "delivery":
+      return <DeliveryTrackerView />;
 
     case "issuance":
       return <IssuanceView />;
@@ -496,6 +503,10 @@ export function MainContent({ activeTab, onTabChange }: { activeTab: string; onT
               userRole={role}
               onClose={() => setViewingPR(null)}
               onReject={canEdit && role !== "Programs" ? (reason) => handleRejectPR(viewingPR.id, reason) : undefined}
+              onUpdate={(updates) => {
+                updatePR(viewingPR.id, updates);
+                setViewingPR(prev => prev ? { ...prev, ...updates } : prev);
+              }}
               onAddComment={(text) => {
                 const entry = {
                   id:    Math.random().toString(36).slice(2, 9),

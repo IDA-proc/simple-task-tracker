@@ -4,10 +4,12 @@ import { PR, PRHistoryEntry, Supplier, loadStageRules, loadProcThresholds } from
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine, XCircle } from "lucide-react";
+import { DollarSign, MapPin, User, Package, Landmark, CheckCircle2, AlertTriangle, Printer, History, ArrowLeft, MessageSquarePlus, PenLine, XCircle, Paperclip, ExternalLink, Share2, BookOpen } from "lucide-react";
 import { printPR } from "@/utils/printPR";
 import { formatDate } from "@/utils/formatDate";
+import { useAuth } from "@/data/store";
 
 const ROLE_BADGE: Record<string, string> = {
   Management: "bg-violet-100 text-violet-800 border border-violet-200",
@@ -73,6 +75,7 @@ interface Props {
   onClose: () => void;
   onAddComment?: (text: string) => void;
   onReject?: (reason: string) => void;
+  onUpdate?: (updates: Partial<PR>) => void;
 }
 
 function Field({ label, value, mono }: { label: string; value?: string | number; mono?: boolean }) {
@@ -167,9 +170,10 @@ function HistoryTimeline({ history }: { history: PRHistoryEntry[] }) {
   );
 }
 
-export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, onReject }: Props) {
+export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, onReject, onUpdate }: Props) {
   const t = useT();
   const { isEn } = useLang();
+  const { user } = useAuth();
   const stageRules = loadStageRules();
   const thresholds = loadProcThresholds();
   const maxStage   = stageRules[stageRules.length - 1]?.stage ?? 6;
@@ -178,11 +182,40 @@ export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, 
   const isOverdue  = pr.stage < maxStage && !pr.actualDel && pr.reqDelivery && new Date(pr.reqDelivery) < new Date();
   const isRejected = pr.procSt === "مرفوض" || pr.procSt === "Rejected";
 
-  const [comment, setComment]           = useState("");
+  const [comment, setComment]                   = useState("");
   const [showRejectDialog, setShowRejectDialog] = useState(false);
-  const [rejectReason, setRejectReason] = useState("");
+  const [rejectReason, setRejectReason]         = useState("");
+  const [showAddAttach, setShowAddAttach]       = useState(false);
+  const [attachName, setAttachName]             = useState("");
+  const [attachUrl, setAttachUrl]               = useState("");
+  const [showSaveTmpl, setShowSaveTmpl]         = useState(false);
+  const [tmplName, setTmplName]                 = useState("");
+  const [copiedLink, setCopiedLink]             = useState(false);
 
   const handlePrint = () => printPR(pr, stageRules, suppliers, thresholds, pr.history);
+
+  const handleShare = () => {
+    const url = `${window.location.origin}${window.location.pathname}?view=${pr.id}`;
+    navigator.clipboard.writeText(url).then(() => { setCopiedLink(true); setTimeout(() => setCopiedLink(false), 2500); }).catch(() => {});
+  };
+
+  const handleAddAttachment = () => {
+    if (!attachName.trim() || !attachUrl.trim() || !onUpdate) return;
+    const newA = { name: attachName.trim(), url: attachUrl.trim(), addedAt: new Date().toISOString(), addedBy: user?.name || "مستخدم" };
+    onUpdate({ attachments: [...(pr.attachments || []), newA] });
+    setAttachName(""); setAttachUrl(""); setShowAddAttach(false);
+  };
+
+  const handleSaveAsTemplate = () => {
+    if (!tmplName.trim()) return;
+    const tpl = { name: tmplName.trim(), donor: pr.donor, code: pr.code, area: pr.area, center: pr.center, desc: pr.desc, requestor: pr.requestor || "", project: pr.project || "", procurementMethod: pr.procurementMethod || "" };
+    try {
+      const existing = JSON.parse(localStorage.getItem("syr_pr_templates_v1") || "[]");
+      const updated = [tpl, ...existing.filter((x: typeof tpl) => x.name !== tpl.name)].slice(0, 20);
+      localStorage.setItem("syr_pr_templates_v1", JSON.stringify(updated));
+    } catch {}
+    setShowSaveTmpl(false); setTmplName("");
+  };
 
   const handleRejectConfirm = () => {
     const reason = rejectReason.trim();
@@ -238,6 +271,24 @@ export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, 
                   {t("رفض", "Reject")}
                 </Button>
               )}
+              {/* Save as Template (#19) */}
+              {showSaveTmpl ? (
+                <div className="flex gap-1 items-center">
+                  <Input value={tmplName} onChange={e => setTmplName(e.target.value)} placeholder={t("اسم القالب…", "Template name…")} className="text-xs h-7 w-28" autoFocus />
+                  <button type="button" onClick={handleSaveAsTemplate} disabled={!tmplName.trim()} className="text-xs bg-emerald-600 text-white px-2 py-1 rounded-lg hover:bg-emerald-700 disabled:opacity-50">✓</button>
+                  <button type="button" onClick={() => setShowSaveTmpl(false)} className="text-xs text-slate-400 hover:text-slate-600 px-1">✕</button>
+                </div>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setShowSaveTmpl(true)} className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50 shrink-0 text-xs" title={t("حفظ كقالب", "Save as Template")}>
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {t("قالب", "Template")}
+                </Button>
+              )}
+              {/* Share link (#24) */}
+              <Button variant="outline" size="sm" onClick={handleShare} className="gap-1.5 text-slate-600 border-slate-300 hover:bg-slate-50 shrink-0" title={t("نسخ رابط المشاركة", "Copy share link")}>
+                {copiedLink ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Share2 className="h-3.5 w-3.5" />}
+                {copiedLink ? t("تم النسخ", "Copied!") : t("مشاركة", "Share")}
+              </Button>
               {/* Print button */}
               <Button
                 variant="outline"
@@ -379,6 +430,38 @@ export function PRDetailModal({ pr, suppliers, userRole, onClose, onAddComment, 
               </div>
             </div>
           )}
+
+          {/* ── Attachments (#22) ── */}
+          <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/40">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2 font-bold text-sm text-slate-700">
+                <Paperclip className="h-4 w-4 opacity-60" />
+                {t("مرفقات ووثائق", "Attachments & Documents")}
+                {pr.attachments?.length ? <span className="text-xs bg-blue-100 text-blue-700 px-1.5 rounded-full font-mono">{pr.attachments.length}</span> : null}
+              </div>
+              {onUpdate && (
+                <button type="button" onClick={() => setShowAddAttach(s => !s)} className="text-xs text-blue-600 hover:underline">
+                  {showAddAttach ? t("إلغاء", "Cancel") : t("+ رابط جديد", "+ New Link")}
+                </button>
+              )}
+            </div>
+            {showAddAttach && (
+              <div className="mb-3 flex flex-wrap gap-1.5 items-center">
+                <Input placeholder={t("اسم المرفق…", "Attachment name…")} value={attachName} onChange={e => setAttachName(e.target.value)} className="text-xs h-8 flex-1 min-w-[130px]" />
+                <Input placeholder="https://…" value={attachUrl} onChange={e => setAttachUrl(e.target.value)} className="text-xs h-8 flex-1 min-w-[160px] font-mono" type="url" />
+                <button type="button" onClick={handleAddAttachment} disabled={!attachName.trim() || !attachUrl.trim()} className="text-xs bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 disabled:opacity-50 h-8">
+                  {t("إضافة", "Add")}
+                </button>
+              </div>
+            )}
+            {pr.attachments?.length ? pr.attachments.map((a, idx) => (
+              <div key={idx} className="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0">
+                <ExternalLink className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline truncate flex-1">{a.name}</a>
+                <span className="text-xs text-slate-400 shrink-0">{a.addedBy} · {new Date(a.addedAt).toLocaleDateString()}</span>
+              </div>
+            )) : <p className="text-xs text-slate-400 text-center py-1">{t("لا توجد مرفقات — أضف روابط للوثائق والمستندات", "No attachments — add links to documents and files")}</p>}
+          </div>
 
           {/* ── Audit trail + Comments ── */}
           <div className="border border-slate-200 rounded-xl overflow-hidden">
